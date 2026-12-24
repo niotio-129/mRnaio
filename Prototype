@@ -1,0 +1,115 @@
+
+---====== Load modified spawner ======---
+
+local Spawner = loadstring(game:HttpGet(
+    "YOUR_REPOSITORY_RAW_URL/init.luau"
+))()
+
+---====== Create entity ======---
+
+local entity = Spawner:Create({
+
+    Entity = {
+        Name = "Template Entity",
+        Asset = "YOUR_MODEL_URL",
+        HeightOffset = 0
+    },
+
+    Movement = {
+        Speed = 100,
+        Delay = 2,
+        Reversed = false
+    },
+
+    -- NEW: Custom behavior
+    Behavior = {
+        Enabled = true,
+        Type = "PursuitEncounter",
+
+        Detection = {
+            Range = 150
+        },
+
+        Pursuit = {
+            Speed = 100,
+            StopDistance = 8
+        },
+
+        Minigame = {
+            Duration = 40,
+            DrainRate = 1,
+            RecoveryRate = 1
+        }
+    },
+
+    -- Existing configurations
+    Lights = {
+        Flicker = {
+            Enabled = true,
+            Duration = 1
+        },
+        Shatter = true,
+        Repair = false
+    },
+
+    Earthquake = {
+        Enabled = true
+    },
+
+    CameraShake = {
+        Enabled = true,
+        Range = 100,
+        Values = {1.5, 20, 0.1, 1}
+    },
+
+    Rebounding = {
+        Enabled = false,
+        Type = "Ambush",
+        Min = 1,
+        Max = 1,
+        Delay = 2
+    },
+
+    Damage = {
+        Enabled = true,
+        IgnoreHiding = false,
+        Range = 40,
+        Amount = 125
+    },
+
+    Crucifixion = {
+        Type = "Guiding",
+        Enabled = true,
+        Range = 40,
+        Resist = false,
+        Break = true
+    },
+
+    Death = {
+        Type = "Guiding",
+        Hints = {"Death", "Hints", "Go", "Here"},
+        Cause = ""
+    }
+})
+
+---====== Debug entity ======---
+
+entity:SetCallback("OnSpawned", function()
+    print("Entity has spawned")
+end)
+
+entity:SetCallback("OnStartMoving", function()
+    print("Entity has started moving")
+end)
+
+entity:SetCallback("OnDespawning", function()
+    print("Entity is despawning")
+end)
+
+entity:SetCallback("OnDespawned", function()
+    print("Entity has despawned")
+end)
+
+---====== Run entity ======---
+
+entity:Run(true)
