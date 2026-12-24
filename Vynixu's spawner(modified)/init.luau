@@ -550,8 +550,8 @@ local function CrucifixEntity(entity: any)
 
 		waitUntil(9.625)
 	end
-
-	-- \\ Crucifix glow explode
+	
+-- \\ Crucifix glow explode
 	TweenService:Create(
         Handle.Glow,
         TweenInfo.new(1),
@@ -673,4 +673,503 @@ end
 
 local function GetPathfindNodesAmbush(config: any): { BasePart }
 	local pathfindNodes = {}
-    local roo
+    local rooms = CurrentRooms:GetChildren()
+    if config.Movement.Reversed == false then
+        for i = 1, #rooms, 1 do
+            local room = rooms[i]
+            local roomNodes = GetNodesFromRoom(room, false)
+            for _, node in next, roomNodes do
+                pathfindNodes[#pathfindNodes + 1] = node
+            end
+        end
+    else
+        for i = #rooms, 1, -1 do
+            local room = rooms[i]
+            local roomNodes = GetNodesFromRoom(room, true)
+            for _, node in next, roomNodes do
+                pathfindNodes[#pathfindNodes + 1] = node
+            end
+        end
+    end
+	return pathfindNodes
+end
+
+local function GetPathfindNodesBlitz(config: any): ({BasePart}, {BasePart})
+	local nodesToCurrent, nodesToEnd = {}, {}
+	local currentRoomIndex = LocalPlayer:GetAttribute("CurrentRoom")
+    local rooms = CurrentRooms:GetChildren()
+
+    if config.Movement.Reversed == false then
+        for _, room in next, rooms do
+            local roomNodes = GetNodesFromRoom(room, false)
+            local roomIndex = tonumber(room.Name)
+    
+            for _, node in next, roomNodes do
+                if roomIndex <= currentRoomIndex then
+                    nodesToCurrent[#nodesToCurrent + 1] = node
+                else
+                    nodesToEnd[#nodesToEnd + 1] = node
+                end
+            end
+        end
+    else
+        for i = #rooms, 1, -1 do
+            local room = rooms[i]
+            local roomNodes = GetNodesFromRoom(room, true)
+            local roomIndex = tonumber(room.Name)
+    
+            for _, node in next, roomNodes do
+                if roomIndex >= currentRoomIndex then
+                    nodesToCurrent[#nodesToCurrent + 1] = node
+                else
+                    nodesToEnd[#nodesToEnd + 1] = node
+                end
+            end
+        end 
+    end
+
+	return nodesToCurrent, nodesToEnd
+end
+
+local function EntityMoveTo(model: Model, cframe: CFrame, speed: number)
+	local reached = false
+	local connection; connection = RunService.Stepped:Connect(function(_, step)
+		if not model:GetAttribute("Paused") then
+			local pivot = model:GetPivot()
+			local difference = (cframe.Position - pivot.Position)
+			local unit = difference.Unit
+			local magnitude = difference.Magnitude
+
+			if magnitude > 0.1 then
+				model:PivotTo(pivot + unit * math.min(step * speed, magnitude))
+			else
+				connection:Disconnect()
+				reached = true
+			end
+		end
+	end)
+	repeat RunService.Stepped:Wait() until reached
+end
+
+local function Earthquake()
+    Modules.Main_Game.camShaker:ShakeOnce(4, 12, 1, 5)
+    Modules.Main_Game.camShaker:ShakeOnce(10, 2, 3, 3)
+    Assets.Earthquake.SoundEarthquake:Play()
+    local v5 = CollectionService:GetTagged("PartCeiling")
+    local v6 = {}
+    for _, v7 in v5 do
+        local v8 = v7.Size.Magnitude * 0.7
+        local v9 = math.clamp(v8, 0, 150)
+        for _, v10 in Assets.Earthquake.Particles:GetChildren() do
+            local v11 = v10:Clone()
+            v11.Parent = v7
+            v11:Emit(v9 / 10)
+            v11.Enabled = true
+            table.insert(v6, v11)
+        end
+    end
+    task.wait(4)
+    for _, v12 in v6 do
+        v12.Enabled = false
+    end
+end
+
+-- \\ Setup // --
+
+for name, value in next, CONST.ATTR.PLAYER do
+	LocalPlayer:SetAttribute(name, value)
+end
+
+LastRespawn = tick() - LocalPlayer:GetAttribute("SpawnProtection")
+
+LocalPlayer.CharacterAdded:Connect(OnCharacterAdded)
+
+-- \\ Main // --
+
+Module.Create = function(self, config: any): any?
+    local newConfig = ApplyConfigDefaults(config, CONST.DEFAULT.CONFIG)
+    newConfig.Movement.Speed = CONST.BASE_ENTITY_SPEED / 100 * config.Movement.Speed
+
+    -- Fetch entity model
+    local asset = newConfig.Entity.Asset
+    local success, entityModel = false, nil
+
+    if typeof(asset) == "Instance" then
+        success, entityModel = true, asset
+    elseif typeof(asset) == "string" then
+        success, entityModel = pcall(function()
+			local instance: Instance? = LoadCustomInstance(asset)
+			if typeof(instance) == "Instance" then
+                if instance.ClassName ~= "Model" then
+                    error(string.format(
+                        debug.traceback("Entity model Instance invalid, expected Model but got '%s'"),
+                        instance.ClassName
+                    ))
+                    return
+                end
+			else
+				error(debug.traceback("Failed to fetch entity model."))
+				return
+			end
+			return instance
+		end)
+    end
+    if not (success and entityModel) then return end
+
+    -- Entity model preparations
+    local rootPart = entityModel.PrimaryPart or entityModel:FindFirstChildWhichIsA("BasePart", true)
+    if not rootPart then return end
+
+    rootPart.Anchored = true
+    entityModel.PrimaryPart = rootPart
+
+    local name = config.Entity.Name
+    if typeof(name) == "string" and name ~= "" then
+        entityModel.Name = name
+    end
+
+    for attr, val in next, CONST.ATTR.ENTITY do
+        entityModel:SetAttribute(attr, val)
+    end
+
+    local c = Instance.new("Configuration")
+    c.Name = "RoomsEntered"
+    c.Parent = entityModel
+
+    return {
+        Model = entityModel,
+        Config = newConfig,
+        Debug = CloneTable(CONST.DEFAULT.DEBUG),
+        SetCallback = function(self, key: string, callback: any)
+            assert(typeof(key) == "string" and self.Debug[key], debug.traceback("Callback key is invalid."))
+            assert(typeof(callback) == "function", debug.traceback("Callback must be a function."))
+            if self.Debug[key] then
+                self.Debug[key] = callback
+            end
+        end,
+        RunCallback = function(self, key: string, ...: any?)
+            local callback = self.Debug[key]
+            if typeof(callback) == "function" then
+                local success, result = pcall(callback, ...)
+                if not success then
+                    error(debug.traceback(
+                        string.format(
+                            "Error in callback: '%s' for entity: '%s':\n%s",
+                            key,
+                            self.Config.Entity.Name,
+                            result
+                        )
+                    ))
+                end
+            end
+        end,
+        IsAlive = function(self): boolean
+            return self.Model and self.Model.Parent
+        end,
+        Pause = function(self)
+            if self:IsAlive() then
+                self.Model:SetAttribute("Paused", true)
+            end
+        end,
+        Resume = function(self)
+            if self:IsAlive() then
+                self.Model:SetAttribute("Paused", false)
+            end
+        end,
+        Run = function(self, copyEntity: boolean)
+            Module:Run(self, copyEntity)
+        end,
+        Despawn = function(self)
+            if self:IsAlive() then
+                self.Model:Destroy()
+                local i = table.find(Module.ActiveEntities, self)
+                if i then
+                    table.remove(Module.ActiveEntities, i)
+                end
+                task.spawn(self.RunCallback, self, "OnDespawned")
+            end
+        end
+    }
+end
+
+Module.Run = function(self, entity: any, copyEntity: boolean)
+    if copyEntity == true then
+        self:Run(CloneTable(entity), false)
+        return
+    end
+
+    -- Pre-run checks
+    if entity.Model:GetAttribute("Running") then return end
+    do
+        local rebounding = entity.Config.Rebounding
+        if
+            rebounding.Enabled
+            and (
+                rebounding.Min <= 0
+                or rebounding.Max <= 0
+                or rebounding.Min > rebounding.Max
+            )
+        then
+            error(string.format(
+                debug.traceback("Invalid rebounding minmax values: %s - %s"),
+                rebounding.Min,
+                rebounding.Max
+            ))
+        end
+    end
+
+                                task.spawn(entity.RunCallback, entity, "OnEnterRoom", room, firstTime)
+
+                            if firstTime then
+                                roomsEntered:SetAttribute(room.Name, true)
+                            end
+                            
+                            local latestRoom = GetCurrentRoom(true)
+                            if room ~= latestRoom then
+                                if config.Lights.Shatter then
+                                    Modules.Module_Events.shatter(room)
+                                elseif config.Lights.Repair then
+                                    FixRoomLights(room)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+
+            -- Crucifix detection
+            local usedCrucifix = false
+            do
+                local crucifixion = config.Crucifixion
+                if
+                    crucifixion.Enabled
+                    and crucifixion.Range > 0
+                    and (charOrigin - origin).Magnitude <= crucifixion.Range
+                    and inSight
+                then
+                    local hasTool, tool = HasEquipped("Crucifix")
+                    if hasTool and tool and not model:GetAttribute("BeingBanished") then
+                        if typeof(debug.CrucifixionOverwrite) == "function" then
+                            -- Use custom crucifixion callback
+                            entity:RunCallback("CrucifixionOverwrite")
+                        else
+                            tool:Destroy()
+                            model:SetAttribute("Paused", true)
+                            CrucifixEntity(entity)
+                        end
+                        usedCrucifix = true
+                    end
+                end
+            end
+
+            -- Damage detection
+            if
+                not model:GetAttribute("Paused")
+                and not usedCrucifix
+            then
+                local damage = config.Damage
+                if
+                    damage.Enabled
+                    and damage.Range > 0
+                    and Humanoid.Health > 0
+                    and (not Character:GetAttribute("Hiding") or damage.IgnoreHiding)
+                    and model:GetAttribute("Damage")
+                    and not model:GetAttribute("BeingBanished")
+                    and (charOrigin - origin).Magnitude <= damage.Range
+                    and inSight
+                then
+                    model:SetAttribute("Damage", false)
+                    DamagePlayer(entity)
+                end
+            end
+
+            -- Camera shake
+            do
+                local camShake = config.CameraShake
+                if camShake.Enabled then
+                    local mag = (charOrigin - origin).Magnitude
+                    if mag <= camShake.Range then
+                        local cloned = {}
+                        for i, v in next, camShake.Values do
+                            cloned[i] = v
+                        end
+
+                        cloned[1] = camShake.Values[1] / camShake.Range * (camShake.Range - mag) -- Magnitude
+                        cloned[2] = camShake.Values[2] / camShake.Range * (camShake.Range - mag) -- Roughness
+                        Modules.Main_Game.camShaker:ShakeOnce(table.unpack(cloned))
+                    end
+                end
+            end
+        end
+    end)
+
+-- Pathfinding
+    task.spawn(function()
+        local reboundType = config.Rebounding.Type:upper()
+        if reboundType == "AMBUSH" then
+            local pathfindNodes = GetPathfindNodesAmbush(config)
+            for _, v in next, pathfindNodes do
+                local cframe = v.CFrame + Vector3.new(0, 3 + config.Entity.HeightOffset, 0)
+                EntityMoveTo(model, cframe, config.Movement.Speed)
+                task.spawn(entity.RunCallback, entity, "OnReachNode", v)
+            end
+            
+            -- Rebounding handling
+            if config.Rebounding.Enabled then
+                local reboundsCount = math.random(config.Rebounding.Min, config.Rebounding.Max)
+                for i = 1, reboundsCount do
+                    task.wait(config.Rebounding.Delay)
+                    model:SetAttribute("Damage", true)
+                    task.spawn(entity.RunCallback, entity, "OnRebounding", true)
+
+                    -- Run backwards through nodes
+                    for i = #pathfindNodes, 1, -1 do
+                        local v = pathfindNodes[i]
+                        local cframe = v.CFrame + Vector3.new(0, 3 + config.Entity.HeightOffset, 0)
+                        EntityMoveTo(model, cframe, config.Movement.Speed)
+                        task.spawn(entity.RunCallback, entity, "OnReachNode", v)
+                    end
+
+                    task.spawn(entity.RunCallback, entity, "OnRebounding", false)
+                    task.wait(config.Rebounding.Delay)
+                    model:SetAttribute("Damage", true)
+                    task.spawn(entity.RunCallback, entity, "OnRebounding", true)
+                    pathfindNodes = GetPathfindNodesAmbush(config)
+
+                    -- Run forwards through nodes
+                    for _, v in next, pathfindNodes do
+                        local cframe = v.CFrame + Vector3.new(0, 3 + config.Entity.HeightOffset, 0)
+                        EntityMoveTo(model, cframe, config.Movement.Speed)
+                        task.spawn(entity.RunCallback, entity, "OnReachNode", v)
+                    end
+
+                    task.spawn(entity.RunCallback, entity, "OnRebounding", false)
+
+                    -- Delay unless last rebound
+                    if i < reboundsCount then
+                        task.wait(config.Rebounding.Delay)
+                    end
+                end
+            end
+        elseif reboundType == "BLITZ" then
+            local nodesToCurrent, _ = GetPathfindNodesBlitz(config)
+	
+            for _, n in next, nodesToCurrent do
+                local cframe = n.CFrame + Vector3.new(0, 3 + config.Entity.HeightOffset, 0)
+                EntityMoveTo(model, cframe, config.Movement.Speed)
+                task.spawn(entity.RunCallback, entity, "OnReachNode", n)
+            end
+            
+            -- Rebound handling
+            if config.Rebounding.Enabled then
+                local currentRoom = GetCurrentRoom(false)
+                if not currentRoom then
+                    warn(debug.traceback("Failed to obtain current room."))
+                    return
+                end
+
+                local roomNodes = GetNodesFromRoom(currentRoom, config.Movement.Reversed)
+                if #roomNodes == 1 then
+                    warn(debug.traceback("Failed to obtain current room."))
+                    return
+                end
+
+                local randomNode: BasePart? = nil;
+                if config.Movement.Reversed == false then
+                    randomNode = roomNodes[math.random(1, #roomNodes - 1)]
+                else
+                    randomNode = roomNodes[math.random(2, #roomNodes)]
+                end
+                if not randomNode then
+                    warn(debug.traceback("Failed to obtain current room Blitz node."))
+                    return
+                end
+
+                for _ = 1, math.random(config.Rebounding.Min, config.Rebounding.Max) do
+                    model:SetAttribute("Damage", true)
+                    task.spawn(entity.RunCallback, entity, "OnRebounding", true)
+                    
+                    local nodeIndex = tonumber(randomNode.Name)
+                    for i = #roomNodes, nodeIndex, -1 do
+                        local cframe = roomNodes[math.clamp(i, 1, #roomNodes)].CFrame + Vector3.new(0, 3 + config.Entity.HeightOffset, 0)
+                        EntityMoveTo(model, cframe, config.Movement.Speed)
+                        task.spawn(entity.RunCallback, entity, "OnReachNode", roomNodes[i])
+                    end
+                    
+                    task.wait(config.Rebounding.Delay)
+                    model:SetAttribute("Damage", true)
+                    task.spawn(entity.RunCallback, entity, "OnRebounding", false)
+
+                    for i = nodeIndex, #roomNodes do
+                        local cframe = roomNodes[math.clamp(i, 1, #roomNodes)].CFrame + Vector3.new(0, 3 + config.Entity.HeightOffset, 0)
+                        EntityMoveTo(model, cframe, config.Movement.Speed)
+                        task.spawn(entity.RunCallback, entity, "OnReachNode", roomNodes[i])
+                    end
+                end
+            end
+            
+            local _, updatedToEnd = GetPathfindNodesBlitz(config)
+            for _, n in next, updatedToEnd do
+                local cframe = n.CFrame + Vector3.new(0, 3 + config.Entity.HeightOffset, 0)
+                EntityMoveTo(model, cframe, config.Movement.Speed)
+                task.spawn(entity.RunCallback, entity, "OnReachNode", n)
+            end
+        end
+
+        -- Despawning
+        if not model:GetAttribute("Despawning") then
+            model:SetAttribute("Despawning", true)
+            task.spawn(entity.RunCallback, entity, "OnDespawning")
+            EntityMoveTo(model, model:GetPivot() - Vector3.new(0, 300, 0), config.Movement.Speed)
+            entity:Despawn()
+        end
+    end)
+end
+
+if not getgenv()._internal_vynixu_entity_spawner then
+	getgenv()._internal_vynixu_entity_spawner = true
+
+	local function GetAmbient(room: Model): Color3
+		return
+            room:GetAttribute("AmbientOriginal") :: Color3
+            or room:GetAttribute("Ambient") :: Color3
+            or Color3.fromRGB(67, 51, 56)
+	end
+
+	for _, room in next, CurrentRooms:GetChildren() do
+		Storage.Ambient[room] = GetAmbient(room)
+	end
+
+	CurrentRooms.ChildAdded:Connect(function(room: Model)
+		Storage.Ambient[room] = GetAmbient(room)
+	end)
+	
+	workspace.DescendantRemoving:Connect(function(instance: Instance)
+		if instance.Name == "PathfindNodes" then
+            local latestRoom = GetCurrentRoom(true)
+            if latestRoom then
+                instance:Clone().Parent = latestRoom
+            end
+        end
+	end)
+end
+
+Module.Clear = function(self)
+    for _, entity in next, self.ActiveEntities do
+        entity:Despawn()
+    end
+end
+
+Module.Unload = function(self)
+    self:Clear()
+    for i, v in self.Connections do
+        v:Disconnect()
+        self.Connections[i] = nil
+    end
+    for i in next, self do
+        self[i] = nil
+    end
+end
+
+getgenv().VynixuEntitySpawnerV2 = Module
+return Module
