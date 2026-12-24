@@ -11,7 +11,7 @@ local entity = Spawner:Create({
 
     Entity = {
         Name = "Template Entity",
-        Asset = "YOUR_MODEL_URL",
+        Asset = "https://github.com/niotio-129/Pressure-mode/raw/main/Newer models/Chainsmokerv2.rbxm",
         HeightOffset = 0
     },
 
