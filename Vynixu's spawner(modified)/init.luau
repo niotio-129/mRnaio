@@ -751,6 +751,50 @@ local function EntityMoveTo(model: Model, cframe: CFrame, speed: number)
 	repeat RunService.Stepped:Wait() until reached
 end
 
+local function EntityPursue(entity, getTarget, speed, stopDistance, shouldStop)
+    local model = entity.Model
+
+    while entity:IsAlive() do
+        if shouldStop and shouldStop() then
+            return false
+        end
+
+        if model:GetAttribute("Paused") then
+            RunService.Heartbeat:Wait()
+            continue
+        end
+
+        local target = getTarget()
+
+        if not target then
+            return false
+        end
+
+        local pivot = model:GetPivot()
+        local difference = target - pivot.Position
+        local distance = difference.Magnitude
+
+        if distance <= stopDistance then
+            return true
+        end
+
+        if distance > 0 then
+            local step = RunService.Heartbeat:Wait()
+            local movement = math.min(step * speed, distance - stopDistance)
+
+            if movement > 0 then
+                model:PivotTo(
+                    pivot + difference.Unit * movement
+                )
+            end
+        else
+            RunService.Heartbeat:Wait()
+        end
+    end
+
+    return false
+end
+
 local function Earthquake()
     Modules.Main_Game.camShaker:ShakeOnce(4, 12, 1, 5)
     Modules.Main_Game.camShaker:ShakeOnce(10, 2, 3, 3)
