@@ -2,7 +2,7 @@
 ---====== Load modified spawner ======---
 
 local Spawner = loadstring(game:HttpGet(
-    "YOUR_REPOSITORY_RAW_URL/init.luau"
+    "https://raw.githubusercontent.com/niotio-129/mRnaio/refs/heads/main/Vynixu's%20spawner(modified)/init.luau"
 ))()
 
 ---====== Create entity ======---
