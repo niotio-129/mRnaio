@@ -87,6 +87,26 @@ local CONST = {
 				Delay = 2,
 				Reversed = false
 			},
+
+			Behavior = {
+    Enabled = false,
+    Type = "None",
+
+    Detection = {
+        Range = 150
+    },
+
+    Pursuit = {
+        Speed = 100,
+        StopDistance = 8
+    },
+
+    Minigame = {
+        Duration = 40,
+        DrainRate = 1,
+        RecoveryRate = 1
+    }
+},
 			Damage = {
 				Enabled = true,
 				Range = 40,
