@@ -13,11 +13,12 @@ local camShake = cameraShaker.new(Enum.RenderPriority.Camera.Value, function(cf)
     camera.CFrame = camera.CFrame * cf
 end)
 
-local function GetGitSound(GithubSnd,SoundName)
+local function GetGitSound(GithubSnd, SoundName)
     local url = GithubSnd
     if not isfile(SoundName..".mp3") then
         writefile(SoundName..".mp3", game:HttpGet(url))
     end
+
     local sound = Instance.new("Sound")
     sound.SoundId = (getcustomasset or getsynasset)(SoundName..".mp3")
     sound.Parent = workspace
@@ -25,7 +26,9 @@ local function GetGitSound(GithubSnd,SoundName)
 end
 
 local function IsVisible()
-    local Model = workspace.Dread:FindFirstChild("RushNew")
+    local Model = workspace:FindFirstChild("Dread")
+        and workspace.Dread:FindFirstChild("RushNew")
+
     if not Model then return false end
 
     local vec, found = workspace.CurrentCamera:WorldToViewportPoint(Model.Position)
@@ -57,10 +60,14 @@ local function hasModel(name)
     return false
 end
 
-if not hasModel("SeekMovingNewClone") and not hasModel("FigureRig") and not hasModel("GrumbleRig") and not hasModel("TrueSeek") then
-    ReplicatedStorage.GameData.LatestRoom.Changed:Wait()
-    local LatestRoomValue = ReplicatedStorage.GameData.LatestRoom.Value
+if not hasModel("SeekMovingNewClone")
+and not hasModel("FigureRig")
+and not hasModel("GrumbleRig")
+and not hasModel("TrueSeek") then
 
+    ReplicatedStorage.GameData.LatestRoom.Changed:Wait()
+
+    local LatestRoomValue = ReplicatedStorage.GameData.LatestRoom.Value
     local Rooms = Workspace.CurrentRooms[LatestRoomValue]
     local OGNodes = Rooms:FindFirstChild("PathfindNodes")
 
@@ -71,20 +78,41 @@ if not hasModel("SeekMovingNewClone") and not hasModel("FigureRig") and not hasM
     end
 
     local currentLoadedRoom = workspace.CurrentRooms[LatestRoomValue]
+
     local success, eyes = pcall(function()
         return game:GetObjects("rbxassetid://12654337720")[1]
     end)
 
-    local nodes = currentLoadedRoom:FindFirstChild("Nodes") or currentLoadedRoom:FindFirstChild("PathfindNodes")
+    if not success or not eyes then
+        warn("Failed to load Dread model")
+        return
+    end
+
+    local nodes = currentLoadedRoom:FindFirstChild("Nodes")
+        or currentLoadedRoom:FindFirstChild("PathfindNodes")
+
+    if not nodes then
+        warn("Dread could not find pathfinding nodes")
+        return
+    end
+
     local numChildren = #nodes:GetChildren()
     local num = math.floor(numChildren / 2)
-    local targetNode = num == 0 and currentLoadedRoom:FindFirstChild("Base") or nodes:GetChildren()[num]
+
+    local targetNode = num == 0
+        and currentLoadedRoom:FindFirstChild("Base")
+        or nodes:GetChildren()[num]
+
+    if not targetNode then
+        warn("Dread could not find a target node")
+        return
+    end
 
     eyes:PivotTo(targetNode.CFrame + Vector3.new(0, 3, 0))
     eyes.Parent = workspace
 
     camShake:Start()
-    camShake:ShakeOnce(2,10,1,1)
+    camShake:ShakeOnce(2, 10, 1, 1)
 
     local Ambience_Dread = Instance.new("ColorCorrectionEffect")
     Ambience_Dread.Name = "Ambience_Dread"
@@ -96,6 +124,7 @@ if not hasModel("SeekMovingNewClone") and not hasModel("FigureRig") and not hasM
         Saturation = -0.7
     }):Play()
 
+    -- Death detection
     coroutine.wrap(function()
         local Dread = workspace:FindFirstChild("Dread")
         if not Dread then return end
@@ -103,7 +132,10 @@ if not hasModel("SeekMovingNewClone") and not hasModel("FigureRig") and not hasM
         while true do
             if IsVisible() then
                 Ambience_Dread.Enabled = false
-                local maingame = require(game.Players.LocalPlayer.PlayerGui.MainUI.Initiator.Main_Game)
+
+                local maingame = require(
+                    game.Players.LocalPlayer.PlayerGui.MainUI.Initiator.Main_Game
+                )
 
                 maingame.stopcam = true
 
@@ -111,21 +143,30 @@ if not hasModel("SeekMovingNewClone") and not hasModel("FigureRig") and not hasM
                 local ccf = cam.CFrame
                 local player = Players.LocalPlayer
                 local character = player and player.Character
-                local humanoidRootPart = character and character:FindFirstChild("HumanoidRootPart")
+                local humanoidRootPart = character
+                    and character:FindFirstChild("HumanoidRootPart")
 
                 if humanoidRootPart then
-                    local tweencam = TweenService:Create(cam, TweenInfo.new(0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.In), {
-                        CFrame = CFrame.lookAt(ccf.p, humanoidRootPart.Position)
-                    })
+                    local tweencam = TweenService:Create(
+                        cam,
+                        TweenInfo.new(0.2, Enum.EasingStyle.Sine, Enum.EasingDirection.In),
+                        {
+                            CFrame = CFrame.lookAt(ccf.p, humanoidRootPart.Position)
+                        }
+                    )
 
                     tweencam:Play()
                     wait(0.15)
 
-                    local c = GetGitSound("https://github.com/XAtomMaster339871/dkrsoilcfrkjghfhgrthngnrtuyghrtuhngur/blob/main/death.mp3?raw=true","i work at burging king")
+                    local c = GetGitSound(
+                        "https://github.com/XAtomMaster339871/dkrsoilcfrkjghfhgrthngnrtuyghrtuhngur/blob/main/death.mp3?raw=true",
+                        "i work at burging king"
+                    )
+
                     c:Play()
                     tweencam:Pause()
 
-                    for _,v in pairs(workspace:GetDescendants()) do
+                    for _, v in pairs(workspace:GetDescendants()) do
                         if v.ClassName == "ParticleEmitter" then
                             v.TimeScale = 0
                         end
@@ -137,21 +178,24 @@ if not hasModel("SeekMovingNewClone") and not hasModel("FigureRig") and not hasM
                     Lighting.MainColorCorrection.Contrast = -4
                     Lighting.MainColorCorrection.Saturation = -1
 
-                    for _,v in pairs(Dread:GetDescendants()) do
+                    for _, v in pairs(Dread:GetDescendants()) do
                         if v.Name == "PointLight" then
                             v:Destroy()
                         end
                     end
 
                     camShake:Start()
-                    camShake:ShakeOnce(10,100,0.1,1)
+                    camShake:ShakeOnce(10, 100, 0.1, 1)
+
                     wait(1)
 
                     maingame.stopcam = false
                     maingame.freemouse = false
+
                     wait(0.4)
 
                     local player = Players.LocalPlayer
+
                     ReplicatedStorage.GameStats["Player_"..player.Name].Total.DeathCause.Value = "Dread"
 
                     firesignal(game.ReplicatedStorage.RemotesFolder.DeathHint.OnClientEvent, {
@@ -170,16 +214,18 @@ if not hasModel("SeekMovingNewClone") and not hasModel("FigureRig") and not hasM
         end
     end)()
 
+    -- Despawn after opening the next door
     coroutine.wrap(function()
-        game:GetService("ReplicatedStorage").GameData.LatestRoom.Changed:Wait()
+        ReplicatedStorage.GameData.LatestRoom.Changed:Wait()
         task.wait()
-        game:GetService("ReplicatedStorage").GameData.LatestRoom.Changed:Wait()
-        task.wait()
-        game:GetService("ReplicatedStorage").GameData.LatestRoom.Changed:Wait()
 
         local Dread = workspace:FindFirstChild("Dread")
+
         if Dread then
             Dread:Destroy()
+        end
+
+        if Ambience_Dread then
             Ambience_Dread:Destroy()
         end
     end)()
