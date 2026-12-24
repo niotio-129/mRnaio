@@ -1049,6 +1049,66 @@ Module.Run = function(self, entity: any, copyEntity: boolean)
 
 -- Pathfinding
     task.spawn(function()
+	
+    if config.Behavior.Enabled then
+
+        local behavior = PursuitEncounter[config.Behavior.Type]
+
+        if typeof(behavior) ~= "function" then
+            warn("Unknown entity behavior: " .. tostring(config.Behavior.Type))
+            entity:Despawn()
+            return
+        end
+
+        behavior(entity, {
+            Players = Players,
+            LocalPlayer = LocalPlayer,
+            Character = Character,
+            RootPart = RootPart,
+            CurrentRooms = CurrentRooms,
+            CollectionService = CollectionService,
+            RunService = RunService,
+
+            MoveTo = EntityPursue,
+
+            GetHidingSpot = function()
+                if not Character:GetAttribute("Hiding") then
+                    return nil
+                end
+
+                local closest = nil
+                local closestDistance = math.huge
+
+                for _, spot in ipairs(CollectionService:GetTagged("HidingSpot")) do
+                    local position
+
+                    if spot:IsA("Model") then
+                        position = spot:GetPivot().Position
+                    elseif spot:IsA("BasePart") then
+                        position = spot.Position
+                    end
+
+                    if position then
+                        local distance = (RootPart.Position - position).Magnitude
+
+                        if distance < closestDistance then
+                            closest = spot
+                            closestDistance = distance
+                        end
+                    end
+                end
+
+                return closest
+            end,
+
+            Damage = function()
+                DamagePlayer(entity)
+            end
+        })
+
+    else
+
+        local reboundType = config.Rebounding.Type:upper()
         local reboundType = config.Rebounding.Type:upper()
         if reboundType == "AMBUSH" then
             local pathfindNodes = GetPathfindNodesAmbush(config)
