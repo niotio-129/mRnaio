@@ -1219,6 +1219,7 @@ Module.Run = function(self, entity: any, copyEntity: boolean)
                 task.spawn(entity.RunCallback, entity, "OnReachNode", n)
             end
         end
+	 end -- Behavior / normal pathfinding
 
         -- Despawning
         if not model:GetAttribute("Despawning") then
