@@ -1,3 +1,14 @@
+--[[
+    __      __          _            _       ______       _   _ _            _____                                       __      _____  
+    \ \    / /         (_)          ( )     |  ____|     | | (_) |          / ____|                                      \ \    / /__ \ 
+     \ \  / /   _ _ __  ___  ___   _|/ ___  | |__   _ __ | |_ _| |_ _   _  | (___  _ __   __ ___      ___ __   ___ _ __   \ \  / /   ) |
+      \ \/ / | | | '_ \| \ \/ / | | | / __| |  __| | '_ \| __| | __| | | |  \___ \| '_ \ / _` \ \ /\ / / '_ \ / _ \ '__|   \ \/ /   / / 
+       \  /| |_| | | | | |>  <| |_| | \__ \ | |____| | | | |_| | |_| |_| |  ____) | |_) | (_| |\ V  V /| | | |  __/ |       \  /   / /_ 
+        \/  \__, |_| |_|_/_/\_\\__,_| |___/ |______|_| |_|\__|_|\__|\__, | |_____/| .__/ \__,_| \_/\_/ |_| |_|\___|_|        \/   |____|
+             __/ |                                                   __/ |        | |                                                   
+            |___/                                                   |___/         |_|
+]]--
+
 if getgenv().VynixuEntitySpawnerV2 then return getgenv().VynixuEntitySpawnerV2 end
 
 loadstring(game:HttpGet("https://raw.githubusercontent.com/RegularVynixu/Utilities/main/Functions.lua"))()
@@ -13,6 +24,9 @@ local TweenService = game:GetService("TweenService")
 -- \\ Variables // --
 
 local ROOT = "https://github.com/RegularVynixu/DOORS-Entity-Spawner-V2/raw/main"
+local PursuitEncounter = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/niotio-129/mRnaio/refs/heads/main/PursuitEncounter.lua"
+))()
 
 local LocalPlayer = Players.LocalPlayer
 local Character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
@@ -639,33 +653,4 @@ end
 
 local function GetPathfindNodesAmbush(config: any): { BasePart }
 	local pathfindNodes = {}
-    local rooms = CurrentRooms:GetChildren()
-    if config.Movement.Reversed == false then
-        for i = 1, #rooms, 1 do
-            local room = rooms[i]
-            local roomNodes = GetNodesFromRoom(room, false)
-            for _, node in next, roomNodes do
-                pathfindNodes[#pathfindNodes + 1] = node
-            end
-        end
-    else
-        for i = #rooms, 1, -1 do
-            local room = rooms[i]
-            local roomNodes = GetNodesFromRoom(room, true)
-            for _, node in next, roomNodes do
-                pathfindNodes[#pathfindNodes + 1] = node
-            end
-        end
-    end
-	return pathfindNodes
-end
-
-local function GetPathfindNodesBlitz(config: any): ({BasePart}, {BasePart})
-	local nodesToCurrent, nodesToEnd = {}, {}
-	local currentRoomIndex = LocalPlayer:GetAttribute("CurrentRoom")
-    local rooms = CurrentRooms:GetChildren()
-
-    if config.Movement.Reversed == false then
-        for _, room in next, rooms do
-            local roomNodes = GetNodesFromRoom(room, false)
-            local roomIndex = tonumber(room.N
+    local roo
