@@ -8,7 +8,7 @@ local entity = Spawner:Create({
 	Entity = {
 		Name = "Silence",
 		Asset = "https://github.com/niotio-129/mRnaio/raw/main/Hardcore But Devs actually playtested it/Silence.rbxm",
-		HeightOffset = -1
+		HeightOffset = 0
 	},
 	Lights = {
 		Flicker = {
@@ -23,12 +23,12 @@ local entity = Spawner:Create({
 	},
 	CameraShake = {
 		Enabled = true,
-		Range = 50,
+		Range = 70,
 		Values = {1, 14, 0.2, 1.3} -- Magnitude, Roughness, FadeIn, FadeOut
 	},
 	Movement = {
 		Speed = 46,
-		Delay = 1,
+		Delay = 2,
 		Reversed = false
 	},
 	Rebounding = {
