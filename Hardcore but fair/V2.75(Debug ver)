@@ -1,0 +1,919 @@
+
+--==================================================
+-- HARDCORE BUT IT'S ACTUALLY FAIR
+-- SCHEDULER V2.75
+-- DEBUG / CLEAN EDITION
+--==================================================
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LocalPlayer = Players.LocalPlayer
+local LatestRoom = ReplicatedStorage.GameData.LatestRoom
+
+math.randomseed(math.floor(os.clock() * 1000000))
+
+--==================================================
+-- CONFIGURATION
+--==================================================
+
+local SHOW_DEBUG_INDICATOR = true
+-- TRUE  = Debug edition
+-- FALSE = Indicator-free edition
+
+local MIN_DOORS = 7
+local MAX_DOORS = 15
+
+local MIN_COOLDOWN = 60
+local MAX_COOLDOWN = 150
+
+local A60_START_DOOR = 75
+local A60_END_DOOR = 85
+local A60_WINDOW_CHANCE = 40
+
+local SHOCKER_MIN_TIME = 30
+local SHOCKER_MAX_TIME = 60
+local SHOCKER_MIN_DOOR = 3
+
+local EXCLUDED_DOORS = {
+    [50] = true,
+    [100] = true,
+    [150] = true,
+    [200] = true
+}
+
+--==================================================
+-- ENTITY ROSTER
+--==================================================
+
+local ENTITIES = {
+    {
+        name = "Ripper",
+        weight = 20,
+        url = "https://raw.githubusercontent.com/ItzzGabbbb/RipperSpawner/refs/heads/main/RipperEntityFromHardcoreMode.lua"
+    },
+    {
+        name = "Rebound",
+        weight = 15,
+        url = "https://raw.githubusercontent.com/ItzzGabbbb/oooomagahh-how-did-u-find-ds/refs/heads/main/Rebound%3Fmorelikerebeccaaa"
+    },
+    {
+        name = "Cease",
+        weight = 15,
+        url = "https://raw.githubusercontent.com/titanic514/Customentity.lua/refs/heads/main/CeaseMod"
+    },
+    {
+        name = "Silence",
+        weight = 10,
+        url = "https://raw.githubusercontent.com/niotio-129/mRnaio/refs/heads/main/Hardcore%20But%20Devs%20actually%20playtested%20it/Silence"
+    },
+    {
+        name = "FrostBite",
+        weight = 10,
+        url = "https://raw.githubusercontent.com/ItzzGabbbb/MainStuffGABSDOORSMODS/refs/heads/main/HardcoreModeRemake/FrostbiteSpawner"
+    },
+    {
+        name = "A-90",
+        weight = 8,
+        doorRequirement = 60,
+        url = "https://raw.githubusercontent.com/ItzzGabbbb/tistah/refs/heads/main/harore%20co%2090aa"
+    },
+    {
+        name = "A-200",
+        weight = 1,
+        url = "https://raw.githubusercontent.com/niotio-129/mRnaio/refs/heads/main/Hardcore%20But%20Devs%20actually%20playtested%20it/A-200"
+    },
+    {
+        name = "Flame",
+        weight = 12,
+        url = "https://gist.githubusercontent.com/ItzzGabbbb/3bb8ab5dc854e03cf231b10c2fe67ee0/raw/39a578b76c4eea204e950a8f637518e95d6d31b7/gistfile1.txt"
+    },
+    {
+        name = "Chainsmoker",
+        weight = 5,
+        doorRequirement = 60,
+        url = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Spawners/Chainsmoker"
+    }
+}
+
+local SHOCKER = {
+    name = "Shocker",
+    url = "https://raw.githubusercontent.com/ItzzGabbbb/MainStuffGABSDOORSMODS/refs/heads/main/HardcoreModeRemake/Shocker"
+}
+
+local OBSESSION = {
+    name = "Obsession",
+    url = "https://raw.githubusercontent.com/eliazbp92-collab/Mayhem-mode/refs/heads/main/Obsession.lua"
+}
+
+local A60_CLASSIC_URL =
+    "https://pastefy.app/i0GqHQtg/raw"
+
+local A60_HARDCORE_URL =
+    "https://raw.githubusercontent.com/randomduck487-byte/A-60-Hardcore/refs/heads/main/a60hardcore.txt"
+
+--==================================================
+-- SCHEDULER STATE
+--==================================================
+
+local currentDoor = tonumber(LatestRoom.Value) or 0
+local lastRoom = LatestRoom.Value
+
+local doorsSinceSpawn = 0
+local targetDoors = math.random(MIN_DOORS, MAX_DOORS)
+
+local currentCooldown = 0
+local nextSpawnAt = 0
+
+local majorActive = false
+local shockerActive = false
+local obsessionActive = false
+
+local activeMajorName = nil
+
+local a60Reserved = false
+local a60Completed = false
+local a60Phase = 0
+
+local schedulerEnabled = true
+
+local lastEntity = "NONE"
+local status = "INITIALIZING"
+
+local shockerTimerStarted = false
+local nextShockerSpawnAt = 0
+
+--==================================================
+-- ROOM CHECKS
+--==================================================
+
+local function getCurrentDoor()
+    return tonumber(LatestRoom.Value) or 0
+end
+
+local function isExcludedDoor(door)
+    return EXCLUDED_DOORS[door] == true
+end
+
+--==================================================
+-- RUSH / AMBUSH DETECTION
+--==================================================
+
+local function isRushOrAmbushActive()
+
+    for _, obj in ipairs(workspace:GetDescendants()) do
+
+        if obj:IsA("Model") then
+
+            if obj.Name == "RushMoving"
+                or obj.Name == "AmbushMoving" then
+
+                return true
+
+            end
+
+        end
+
+    end
+
+    return false
+
+end
+
+--==================================================
+-- CAPTION UI
+--==================================================
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "HardcoreCaptions"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.DisplayOrder = 100
+ScreenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local CaptionLabel = Instance.new("TextLabel")
+CaptionLabel.Name = "IntroCaption"
+CaptionLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+CaptionLabel.Position = UDim2.new(0.5, 0, 0.42, 0)
+CaptionLabel.Size = UDim2.new(0, 650, 0, 45)
+CaptionLabel.BackgroundTransparency = 1
+CaptionLabel.TextColor3 = Color3.new(1, 1, 1)
+CaptionLabel.TextStrokeTransparency = 0.2
+CaptionLabel.Font = Enum.Font.GothamBold
+CaptionLabel.TextSize = 22
+CaptionLabel.TextWrapped = true
+CaptionLabel.TextTransparency = 1
+CaptionLabel.Visible = false
+CaptionLabel.Parent = ScreenGui
+
+--==================================================
+-- INTRO CAPTIONS
+--==================================================
+
+local INTRO_THIRD_LINES = {
+    "yippie!!",
+    "made on Christmas day",
+    "please playtest your modes",
+    "made by the same creator as pressure mode",
+    ":3",
+    "friendly faces everywhere humble folks without temptation"
+}
+
+local function showCaption(text, duration)
+
+    CaptionLabel.Text = text
+    CaptionLabel.Visible = true
+    CaptionLabel.TextTransparency = 0
+
+    print("[Hardcore Intro] " .. text)
+
+    task.wait(duration or 2.5)
+
+    CaptionLabel.TextTransparency = 1
+
+    task.wait(0.4)
+
+    CaptionLabel.Visible = false
+
+end
+
+local function playIntroCaptions()
+
+    task.wait(1)
+
+    showCaption("doors hardcore initiated", 2.5)
+
+    task.wait(0.4)
+
+    showCaption("Original hardcore by noonie and ping", 2.5)
+
+    task.wait(0.4)
+
+    local thirdLine = INTRO_THIRD_LINES[
+        math.random(1, #INTRO_THIRD_LINES)
+    ]
+
+    showCaption(thirdLine, 3)
+
+end
+
+--==================================================
+-- A-60 DIALOGUE UI
+--==================================================
+
+local DialogueLabel = Instance.new("TextLabel")
+DialogueLabel.Name = "A60Dialogue"
+DialogueLabel.AnchorPoint = Vector2.new(0.5, 1)
+DialogueLabel.Position = UDim2.new(0.5, 0, 1, -110)
+DialogueLabel.Size = UDim2.new(0, 500, 0, 35)
+DialogueLabel.BackgroundTransparency = 1
+DialogueLabel.TextColor3 = Color3.new(1, 1, 1)
+DialogueLabel.TextStrokeTransparency = 0.15
+DialogueLabel.Font = Enum.Font.GothamBold
+DialogueLabel.TextSize = 17
+DialogueLabel.TextWrapped = true
+DialogueLabel.Visible = false
+DialogueLabel.Parent = ScreenGui
+
+--==================================================
+-- A-60 DIALOGUE
+--==================================================
+
+local PHASE1_LINES = {
+    "Oh. There you are.",
+    "Let's see if you remember me.",
+    "Ready or not?",
+    "I wouldn't stand there.",
+    "You look familiar.",
+    "Still playing?",
+    "Here we go again."
+}
+
+local PHASE2_LINES = {
+    "Huh. You're quicker than I expected.",
+    "That was a warm-up.",
+    "Don't get too comfortable.",
+    "You're making this interesting.",
+    "I was hoping you'd last longer."
+}
+
+local PHASE3_LINES = {
+    "Oh, you wanted another round?",
+    "Let's stop playing around.",
+    "This time, pay attention.",
+    "You really don't know when to quit.",
+    "Well. Here I come."
+}
+
+local PHASE4_LINES = {
+    "Well played.",
+    "I wasn't expecting that.",
+    "You actually made it.",
+    "Guess I'll see you around.",
+    "Don't think we're finished."
+}
+
+local function dialogue(lines, duration)
+
+    local line = lines[math.random(1, #lines)]
+
+    DialogueLabel.Text = line
+    DialogueLabel.Visible = true
+
+    print("[Hardcore A-60 Dialogue] " .. line)
+
+    task.wait(duration or 3)
+
+    DialogueLabel.Visible = false
+
+end
+
+--==================================================
+-- SPAWNER EXECUTION
+--==================================================
+
+local function executeSpawner(name, url)
+
+    print("[Hardcore] Executing: " .. name)
+
+    local success, err = pcall(function()
+
+        local source = game:HttpGet(url)
+        local loadedScript = loadstring(source)
+
+        assert(loadedScript, "Compilation failed: " .. name)
+
+        loadedScript()
+
+    end)
+
+    if not success then
+
+        warn("[Hardcore] " .. name .. " failed: " .. tostring(err))
+
+        return false
+
+    end
+
+    print("[Hardcore] " .. name .. " returned successfully.")
+
+    return true
+
+end
+
+--==================================================
+-- A-60 SPECIAL ENCOUNTER
+--==================================================
+
+local function startA60()
+
+    if a60Reserved or a60Completed then
+        return
+    end
+
+    if isExcludedDoor(getCurrentDoor()) then
+        return
+    end
+
+    a60Reserved = true
+    a60Phase = 1
+
+    majorActive = true
+    activeMajorName = "A-60"
+
+    lastEntity = "A-60"
+
+    task.spawn(function()
+
+        -- PHASE 1: CLASSIC A-60
+
+        dialogue(PHASE1_LINES, 3)
+
+        local classicSuccess = executeSpawner(
+            "A-60 Classic",
+            A60_CLASSIC_URL
+        )
+
+        if not classicSuccess then
+
+            majorActive = false
+            activeMajorName = nil
+
+            a60Reserved = false
+            a60Phase = 0
+
+            return
+
+        end
+
+        -- PHASE 2
+
+        a60Phase = 2
+
+        dialogue(PHASE2_LINES, 3)
+
+        task.wait(1)
+
+        -- PHASE 3: HARDCORE A-60
+
+        a60Phase = 3
+
+        dialogue(PHASE3_LINES, 3)
+
+        local hardcoreSuccess = executeSpawner(
+            "A-60 Hardcore",
+            A60_HARDCORE_URL
+        )
+
+        if not hardcoreSuccess then
+
+            majorActive = false
+            activeMajorName = nil
+
+            a60Reserved = false
+            a60Phase = 0
+
+            return
+
+        end
+
+        -- PHASE 4
+
+        a60Phase = 4
+
+        dialogue(PHASE4_LINES, 4)
+
+        a60Completed = true
+        a60Reserved = false
+        a60Phase = 0
+
+        majorActive = false
+        activeMajorName = nil
+
+        print("[Hardcore] A-60 encounter completed.")
+
+    end)
+
+end
+
+--==================================================
+-- ENTITY SELECTION
+--==================================================
+
+local function chooseMajor()
+
+    local current = getCurrentDoor()
+
+    if isExcludedDoor(current) then
+        return nil
+    end
+
+    -- A-60 WINDOW AND GUARANTEE
+
+    if not a60Completed and not a60Reserved then
+
+        if current > A60_END_DOOR then
+            return "A60"
+        end
+
+        if current >= A60_START_DOOR
+            and current <= A60_END_DOOR then
+
+            if math.random(1, 100) <= A60_WINDOW_CHANCE then
+                return "A60"
+            end
+
+        end
+
+    end
+
+    local available = {}
+    local totalWeight = 0
+
+    for _, entity in ipairs(ENTITIES) do
+
+        if not entity.doorRequirement
+            or current >= entity.doorRequirement then
+
+            table.insert(available, entity)
+            totalWeight += entity.weight
+
+        end
+
+    end
+
+    if totalWeight <= 0 then
+        return nil
+    end
+
+    local roll = math.random(1, totalWeight)
+
+    for _, entity in ipairs(available) do
+
+        roll -= entity.weight
+
+        if roll <= 0 then
+            return entity
+        end
+
+    end
+
+    return available[1]
+
+end
+
+--==================================================
+-- COOLDOWN GENERATION
+--==================================================
+
+local function generateNextSpawn()
+
+    doorsSinceSpawn = 0
+
+    targetDoors = math.random(
+        MIN_DOORS,
+        MAX_DOORS
+    )
+
+    currentCooldown = math.random(
+        MIN_COOLDOWN,
+        MAX_COOLDOWN
+    )
+
+    nextSpawnAt = os.clock() + currentCooldown
+
+end
+
+--==================================================
+-- MAJOR ENCOUNTER V2.75
+--==================================================
+
+local function spawnMajor()
+
+    if not schedulerEnabled then return end
+    if majorActive then return end
+
+    if isExcludedDoor(getCurrentDoor()) then
+        return
+    end
+
+    if os.clock() < nextSpawnAt then
+        return
+    end
+
+    if doorsSinceSpawn < targetDoors then
+        return
+    end
+
+    local selected = chooseMajor()
+
+    if not selected then
+        return
+    end
+
+    -- A-60
+
+    if selected == "A60" then
+
+        generateNextSpawn()
+        startA60()
+
+        return
+
+    end
+
+    majorActive = true
+    activeMajorName = selected.name
+    lastEntity = selected.name
+
+    status = "LOADING " .. selected.name
+
+    task.spawn(function()
+
+        --==================================================
+        -- CEASE SAFETY CHECK
+        --==================================================
+
+        if selected.name == "Cease" then
+
+            print("[Hardcore] Cease selected. Checking Rush/Ambush.")
+
+            -- Wait while either vanilla encounter is active.
+
+            while schedulerEnabled
+                and isRushOrAmbushActive() do
+
+                status = "CEASE WAITING FOR RUSH/AMBUSH"
+
+                task.wait(0.2)
+
+            end
+
+            -- Cancel if the scheduler was disabled.
+
+            if not schedulerEnabled then
+
+                majorActive = false
+                activeMajorName = nil
+
+                return
+
+            end
+
+            -- Never execute Cease in a protected room.
+
+            if isExcludedDoor(getCurrentDoor()) then
+
+                majorActive = false
+                activeMajorName = nil
+
+                print("[Hardcore] Cease cancelled: excluded room.")
+
+                return
+
+            end
+
+            -- Final check immediately before execution.
+
+            if isRushOrAmbushActive() then
+
+                majorActive = false
+                activeMajorName = nil
+
+                return
+
+            end
+
+        end
+
+        -- Cooldown is consumed only when the encounter
+        -- is actually allowed to begin.
+
+        generateNextSpawn()
+
+        executeSpawner(selected.name, selected.url)
+
+        majorActive = false
+        activeMajorName = nil
+
+    end)
+
+end
+
+--==================================================
+-- SHOCKER TIMER
+--==================================================
+
+local function scheduleNextShocker()
+
+    local interval = math.random(
+        SHOCKER_MIN_TIME,
+        SHOCKER_MAX_TIME
+    )
+
+    nextShockerSpawnAt = os.clock() + interval
+
+    print("[Hardcore] Next Shocker:", interval, "seconds")
+
+end
+
+local function spawnShocker()
+
+    if not schedulerEnabled then return end
+    if shockerActive then return end
+
+    local door = getCurrentDoor()
+
+    if door < SHOCKER_MIN_DOOR then
+        return
+    end
+
+    if isExcludedDoor(door) then
+        return
+    end
+
+    shockerActive = true
+    lastEntity = "Shocker"
+
+    task.spawn(function()
+
+        executeSpawner(
+            SHOCKER.name,
+            SHOCKER.url
+        )
+
+        shockerActive = false
+
+        scheduleNextShocker()
+
+    end)
+
+end
+
+--==================================================
+-- SHOCKER INDEPENDENT TIMER LOOP
+--==================================================
+
+task.spawn(function()
+
+    while schedulerEnabled do
+
+        local door = getCurrentDoor()
+
+        if door >= SHOCKER_MIN_DOOR
+            and not shockerTimerStarted then
+
+            shockerTimerStarted = true
+
+            scheduleNextShocker()
+
+        end
+
+        if shockerTimerStarted
+            and not shockerActive
+            and os.clock() >= nextShockerSpawnAt then
+
+            if not isExcludedDoor(door) then
+                spawnShocker()
+            end
+
+        end
+
+        task.wait(0.5)
+
+    end
+
+end)
+
+--==================================================
+-- OBSESSION / EYES CLONE
+--==================================================
+
+local function canSpawnObsession()
+
+    if not schedulerEnabled then return false end
+    if obsessionActive then return false end
+
+    if isExcludedDoor(getCurrentDoor()) then
+        return false
+    end
+
+    local blocked = {
+        FrostBite = true,
+        Rebound = true,
+        Silence = true,
+        ["A-60"] = true
+    }
+
+    if majorActive and blocked[activeMajorName] then
+        return false
+    end
+
+    return true
+
+end
+
+local function spawnObsession()
+
+    if not canSpawnObsession() then
+        return
+    end
+
+    obsessionActive = true
+
+    task.spawn(function()
+
+        executeSpawner(
+            OBSESSION.name,
+            OBSESSION.url
+        )
+
+        obsessionActive = false
+
+    end)
+
+end
+
+--==================================================
+-- ROOM PROGRESSION
+--==================================================
+
+LatestRoom.Changed:Connect(function(newRoom)
+
+    if not schedulerEnabled then
+        return
+    end
+
+    if newRoom == lastRoom then
+        return
+    end
+
+    lastRoom = newRoom
+    currentDoor = tonumber(newRoom) or 0
+
+    doorsSinceSpawn += 1
+
+    if isExcludedDoor(currentDoor) then
+
+        status = "EXCLUDED DOOR"
+
+        return
+
+    end
+
+    spawnMajor()
+
+end)
+
+--==================================================
+-- OPTIONAL DEBUG INDICATOR
+--==================================================
+
+local StatusLabel = nil
+
+if SHOW_DEBUG_INDICATOR then
+
+    StatusLabel = Instance.new("TextLabel")
+    StatusLabel.Name = "SchedulerStatus"
+    StatusLabel.AnchorPoint = Vector2.new(0.5, 1)
+    StatusLabel.Position = UDim2.new(0.5, 0, 1, -15)
+    StatusLabel.Size = UDim2.new(0, 480, 0, 85)
+    StatusLabel.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+    StatusLabel.BackgroundTransparency = 0.15
+    StatusLabel.BorderSizePixel = 0
+    StatusLabel.TextColor3 = Color3.new(1, 1, 1)
+    StatusLabel.TextStrokeTransparency = 0.5
+    StatusLabel.Font = Enum.Font.GothamBold
+    StatusLabel.TextSize = 12
+    StatusLabel.TextWrapped = true
+    StatusLabel.Parent = ScreenGui
+
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 6)
+    Corner.Parent = StatusLabel
+
+end
+
+--==================================================
+-- DEBUG STATUS
+--==================================================
+
+local function updateStatus()
+
+    if not SHOW_DEBUG_INDICATOR or not StatusLabel then
+        return
+    end
+
+    local remaining = math.max(
+        0,
+        nextSpawnAt - os.clock()
+    )
+
+    if not schedulerEnabled then
+
+        status = "DISABLED"
+
+    elseif isExcludedDoor(getCurrentDoor()) then
+
+        status = "DOOR " .. getCurrentDoor() .. " EXCLUDED"
+
+    elseif a60Phase > 0 then
+
+        status = "A-60 PHASE " .. a60Phase
+
+    elseif majorActive and activeMajorName == "Cease" then
+
+        status = "CEASE / RUSH-AMBUSH CHECK"
+
+    elseif majorActive then
+
+        status = "MAJOR ENCOUNTER ACTIVE"
+
+    elseif os.clock() < nextSpawnAt then
+
+        status = "WAITING FOR COOLDOWN"
+
+    elseif doorsSinceSpawn < targetDoors then
+
+        status = "WAITING FOR DOORS"
+
+    else
+
+        status = "READY TO SPAWN"
+
+    end
+
+    StatusLabel.Text = string.format(
+        "HARDCORE DEBUG | %s\n" ..
+        "DOOR: %d | LAST: %s\n" ..
+        "DOORS: %d/%d | COOLDOWN: %ds/%ds\n" ..
+        "A-60: %s | SHOCKER: %s | OBSESSION: %s",
+        status,
+        getCurrentDoor(),
+        lastEntity,
+        doorsSinceSpawn,
+        targetDoors,
+        math.ceil(remaining),
+        currentCooldown,
+        a60Completed and "COMPLETED"
+            or (a60Reserved and "ACTIVE" or "PENDING"),
+        shock
