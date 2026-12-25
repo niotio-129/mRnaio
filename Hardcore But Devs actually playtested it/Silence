@@ -7,7 +7,7 @@ local Spawner = loadstring(game:HttpGet("https://raw.githubusercontent.com/Regul
 local entity = Spawner:Create({
 	Entity = {
 		Name = "Silence",
-		Asset = "https://github.com/niotio-129/mRnaio/raw/main/Hardcore But Devs actually playtested it/Silence.rbxm But Devs actually playtested it/A-200.rbxm",
+		Asset = "https://github.com/niotio-129/mRnaio/raw/main/Hardcore But Devs actually playtested it/Silence.rbxm",
 		HeightOffset = -1
 	},
 	Lights = {
