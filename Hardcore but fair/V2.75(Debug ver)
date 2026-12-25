@@ -17,7 +17,7 @@ math.randomseed(math.floor(os.clock() * 1000000))
 -- CONFIGURATION
 --==================================================
 
-local SHOW_DEBUG_INDICATOR = false
+local SHOW_DEBUG_INDICATOR = true
 -- TRUE  = Debug edition
 -- FALSE = Indicator-free edition
 
