@@ -17,7 +17,7 @@ math.randomseed(math.floor(os.clock() * 1000000))
 -- CONFIGURATION
 --==================================================
 
-local SHOW_DEBUG_INDICATOR = true
+local SHOW_DEBUG_INDICATOR = false
 -- TRUE  = Debug edition
 -- FALSE = Indicator-free edition
 
@@ -31,8 +31,8 @@ local A60_START_DOOR = 75
 local A60_END_DOOR = 85
 local A60_WINDOW_CHANCE = 40
 
-local SHOCKER_MIN_TIME = 30
-local SHOCKER_MAX_TIME = 60
+local SHOCKER_MIN_TIME = 35
+local SHOCKER_MAX_TIME = 45
 local SHOCKER_MIN_DOOR = 3
 
 local EXCLUDED_DOORS = {
@@ -54,7 +54,8 @@ local ENTITIES = {
     },
     {
         name = "Rebound",
-        weight = 15,
+        weight = 5,
+        doorRequirement = 65,
         url = "https://raw.githubusercontent.com/ItzzGabbbb/oooomagahh-how-did-u-find-ds/refs/heads/main/Rebound%3Fmorelikerebeccaaa"
     },
     {
@@ -82,11 +83,6 @@ local ENTITIES = {
         name = "A-200",
         weight = 1,
         url = "https://raw.githubusercontent.com/niotio-129/mRnaio/refs/heads/main/Hardcore%20But%20Devs%20actually%20playtested%20it/A-200"
-    },
-    {
-        name = "Flame",
-        weight = 12,
-        url = "https://gist.githubusercontent.com/ItzzGabbbb/3bb8ab5dc854e03cf231b10c2fe67ee0/raw/39a578b76c4eea204e950a8f637518e95d6d31b7/gistfile1.txt"
     },
     {
         name = "Chainsmoker",
@@ -902,7 +898,7 @@ local function updateStatus()
 
     end
 
-    StatusLabel.Text = string.format(
+      StatusLabel.Text = string.format(
         "HARDCORE DEBUG | %s\n" ..
         "DOOR: %d | LAST: %s\n" ..
         "DOORS: %d/%d | COOLDOWN: %ds/%ds\n" ..
@@ -916,4 +912,44 @@ local function updateStatus()
         currentCooldown,
         a60Completed and "COMPLETED"
             or (a60Reserved and "ACTIVE" or "PENDING"),
-        shock
+        shockerActive and "ACTIVE" or "IDLE",
+        obsessionActive and "ACTIVE" or "IDLE"
+    )
+
+end
+
+--==================================================
+-- LIVE UPDATE
+--==================================================
+
+if SHOW_DEBUG_INDICATOR then
+
+    task.spawn(function()
+
+        while ScreenGui.Parent do
+
+            updateStatus()
+
+            task.wait(0.5)
+
+        end
+
+    end)
+
+end
+
+--==================================================
+-- INITIALIZATION
+--==================================================
+
+task.spawn(playIntroCaptions)
+
+updateStatus()
+
+print("[Hardcore] Scheduler V2.75 initialized.")
+print("[Hardcore] Debug indicator:", SHOW_DEBUG_INDICATOR)
+print("[Hardcore] Cease/Rush/Ambush exclusion enabled.")
+print("[Hardcore] Shocker timer: 30-60 seconds.")
+print("[Hardcore] Shocker minimum door: 3.")
+print("[Hardcore] A-60 guarantee enabled.")
+print("[Hardcore] Excluded doors: 50, 100, 150, 200.")
