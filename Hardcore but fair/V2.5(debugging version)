@@ -53,7 +53,7 @@ local ENTITIES = {
     },
     {
         name = "Rebound",
-        weight = 15,
+        weight = 5,
         blocksObsession = true,
         url = "https://raw.githubusercontent.com/ItzzGabbbb/oooomagahh-how-did-u-find-ds/refs/heads/main/Rebound%3Fmorelikerebeccaaa"
     },
