@@ -1,0 +1,460 @@
+
+--==================================================
+-- PRESSURE MODE - MANUAL SPAWNER V3
+-- INDEPENDENT SPAWN REQUESTS
+--==================================================
+
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+--==================================================
+-- CLEANUP OLD GUI
+--==================================================
+
+local OldGUI = PlayerGui:FindFirstChild("PressureManualSpawner")
+
+if OldGUI then
+    OldGUI:Destroy()
+end
+
+--==================================================
+-- CONFIGURATION
+--==================================================
+
+local Spawners = {
+    {
+        Name = "Angler",
+        URL = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Spawners/Angler",
+        Color = Color3.fromRGB(70, 170, 255)
+    },
+    {
+        Name = "Blitz",
+        URL = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Spawners/Blitz",
+        Color = Color3.fromRGB(255, 70, 70)
+    },
+    {
+        Name = "Pinkie",
+        URL = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Spawners/Pinkie",
+        Color = Color3.fromRGB(255, 120, 190)
+    },
+    {
+        Name = "Froger",
+        URL = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Spawners/Froger",
+        Color = Color3.fromRGB(100, 220, 100)
+    },
+    {
+        Name = "Chainsmoker",
+        URL = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Spawners/Chainsmoker",
+        Color = Color3.fromRGB(170, 170, 170)
+    }
+}
+
+local SpawnDelay = 0
+local GUIAlive = true
+local ActiveSpawns = 0
+
+--==================================================
+-- GUI SETUP
+--==================================================
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "PressureManualSpawner"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = PlayerGui
+
+local Main = Instance.new("Frame")
+Main.Name = "Main"
+Main.Size = UDim2.new(0, 300, 0, 370)
+Main.Position = UDim2.new(0.5, -150, 0.5, -185)
+Main.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+Main.BorderSizePixel = 0
+Main.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 10)
+MainCorner.Parent = Main
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = Color3.fromRGB(75, 75, 90)
+MainStroke.Thickness = 1.5
+MainStroke.Parent = Main
+
+--==================================================
+-- TITLE BAR
+--==================================================
+
+local TitleBar = Instance.new("Frame")
+TitleBar.Size = UDim2.new(1, 0, 0, 42)
+TitleBar.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+TitleBar.BorderSizePixel = 0
+TitleBar.Parent = Main
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 10)
+TitleCorner.Parent = TitleBar
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -90, 1, 0)
+Title.Position = UDim2.new(0, 12, 0, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "PRESSURE MODE"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 16
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Left
+Title.Parent = TitleBar
+
+--==================================================
+-- MINIMIZE BUTTON
+--==================================================
+
+local Minimize = Instance.new("TextButton")
+Minimize.Size = UDim2.new(0, 34, 0, 30)
+Minimize.Position = UDim2.new(1, -76, 0, 6)
+Minimize.BackgroundColor3 = Color3.fromRGB(65, 65, 80)
+Minimize.Text = "-"
+Minimize.TextColor3 = Color3.new(1, 1, 1)
+Minimize.TextSize = 22
+Minimize.Font = Enum.Font.GothamBold
+Minimize.Parent = TitleBar
+
+local MinCorner = Instance.new("UICorner")
+MinCorner.CornerRadius = UDim.new(0, 6)
+MinCorner.Parent = Minimize
+
+--==================================================
+-- CLOSE BUTTON
+--==================================================
+
+local Close = Instance.new("TextButton")
+Close.Size = UDim2.new(0, 34, 0, 30)
+Close.Position = UDim2.new(1, -38, 0, 6)
+Close.BackgroundColor3 = Color3.fromRGB(170, 55, 55)
+Close.Text = "X"
+Close.TextColor3 = Color3.new(1, 1, 1)
+Close.TextSize = 16
+Close.Font = Enum.Font.GothamBold
+Close.Parent = TitleBar
+
+local CloseCorner = Instance.new("UICorner")
+CloseCorner.CornerRadius = UDim.new(0, 6)
+CloseCorner.Parent = Close
+
+--==================================================
+-- DRAGGING
+--==================================================
+
+local function MakeDraggable(Object, Handle)
+
+    local Dragging = false
+    local DragInput
+    local DragStart
+    local StartPosition
+
+    Handle.InputBegan:Connect(function(Input)
+
+        if Input.UserInputType == Enum.UserInputType.MouseButton1
+        or Input.UserInputType == Enum.UserInputType.Touch then
+
+            Dragging = true
+            DragStart = Input.Position
+            StartPosition = Object.Position
+
+            Input.Changed:Connect(function()
+
+                if Input.UserInputState == Enum.UserInputState.End then
+                    Dragging = false
+                end
+
+            end)
+        end
+    end)
+
+    Handle.InputChanged:Connect(function(Input)
+
+        if Input.UserInputType == Enum.UserInputType.MouseMovement
+        or Input.UserInputType == Enum.UserInputType.Touch then
+
+            DragInput = Input
+        end
+    end)
+
+    local Connection
+
+    Connection = UserInputService.InputChanged:Connect(function(Input)
+
+        if not GUIAlive then
+            Connection:Disconnect()
+            return
+        end
+
+        if Dragging and Input == DragInput then
+
+            local Delta = Input.Position - DragStart
+
+            Object.Position = UDim2.new(
+                StartPosition.X.Scale,
+                StartPosition.X.Offset + Delta.X,
+                StartPosition.Y.Scale,
+                StartPosition.Y.Offset + Delta.Y
+            )
+        end
+    end)
+end
+
+MakeDraggable(Main, TitleBar)
+
+--==================================================
+-- STATUS
+--==================================================
+
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(1, -24, 0, 32)
+Status.Position = UDim2.new(0, 12, 0, 52)
+Status.BackgroundColor3 = Color3.fromRGB(35, 35, 43)
+Status.Text = "Status: Ready"
+Status.TextColor3 = Color3.fromRGB(120, 220, 140)
+Status.TextSize = 13
+Status.Font = Enum.Font.Gotham
+Status.Parent = Main
+
+local StatusCorner = Instance.new("UICorner")
+StatusCorner.CornerRadius = UDim.new(0, 6)
+StatusCorner.Parent = Status
+
+--==================================================
+-- DELAY INPUT
+--==================================================
+
+local DelayLabel = Instance.new("TextLabel")
+DelayLabel.Size = UDim2.new(0.55, -12, 0, 30)
+DelayLabel.Position = UDim2.new(0, 12, 0, 94)
+DelayLabel.BackgroundTransparency = 1
+DelayLabel.Text = "Spawn delay (seconds):"
+DelayLabel.TextColor3 = Color3.fromRGB(220, 220, 220)
+DelayLabel.TextSize = 12
+DelayLabel.Font = Enum.Font.Gotham
+DelayLabel.TextXAlignment = Enum.TextXAlignment.Left
+DelayLabel.Parent = Main
+
+local DelayBox = Instance.new("TextBox")
+DelayBox.Size = UDim2.new(0.35, 0, 0, 30)
+DelayBox.Position = UDim2.new(0.63, 0, 0, 94)
+DelayBox.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+DelayBox.Text = "0"
+DelayBox.PlaceholderText = "0"
+DelayBox.TextColor3 = Color3.new(1, 1, 1)
+DelayBox.TextSize = 14
+DelayBox.Font = Enum.Font.Gotham
+DelayBox.ClearTextOnFocus = false
+DelayBox.Parent = Main
+
+local DelayCorner = Instance.new("UICorner")
+DelayCorner.CornerRadius = UDim.new(0, 6)
+DelayCorner.Parent = DelayBox
+
+DelayBox.FocusLost:Connect(function()
+
+    local Value = tonumber(DelayBox.Text)
+
+    if Value then
+        SpawnDelay = math.clamp(math.floor(Value), 0, 300)
+    else
+        SpawnDelay = 0
+    end
+
+    DelayBox.Text = tostring(SpawnDelay)
+end)
+
+--==================================================
+-- SPAWN FUNCTION
+--==================================================
+
+local function SpawnEntity(Entity)
+
+    if not GUIAlive then
+        return
+    end
+
+    ActiveSpawns += 1
+
+    task.spawn(function()
+
+        local Success, ErrorMessage = xpcall(function()
+
+            -- DELAY
+            for Remaining = SpawnDelay, 1, -1 do
+
+                if not GUIAlive then
+                    return
+                end
+
+                Status.Text = Entity.Name .. ": " .. Remaining .. "s"
+                Status.TextColor3 = Color3.fromRGB(255, 200, 90)
+
+                task.wait(1)
+            end
+
+            if not GUIAlive then
+                return
+            end
+
+            -- DOWNLOAD
+            Status.Text = "Downloading " .. Entity.Name .. "..."
+            Status.TextColor3 = Color3.fromRGB(100, 180, 255)
+
+            local Source = game:HttpGet(Entity.URL)
+
+            assert(
+                type(Source) == "string" and #Source > 0,
+                "Empty HTTP response"
+            )
+
+            -- COMPILE
+            local LoadedScript, CompileError = loadstring(Source)
+
+            assert(
+                type(LoadedScript) == "function",
+                tostring(CompileError)
+            )
+
+            if not GUIAlive then
+                return
+            end
+
+            -- EXECUTE
+            Status.Text = "Executing " .. Entity.Name .. "..."
+
+            LoadedScript()
+
+            print("[Pressure Manual Spawner] Executed: " .. Entity.Name)
+
+        end, function(Error)
+            return debug.traceback(tostring(Error), 2)
+        end)
+
+        ActiveSpawns -= 1
+
+        if not GUIAlive then
+            return
+        end
+
+        if Success then
+
+            Status.Text = Entity.Name .. " script finished"
+            Status.TextColor3 = Color3.fromRGB(120, 220, 140)
+
+        else
+
+            Status.Text = Entity.Name .. " FAILED - Check Output"
+            Status.TextColor3 = Color3.fromRGB(255, 80, 80)
+
+            warn(
+                "[Pressure Manual Spawner] "
+                .. Entity.Name
+                .. " ERROR:\n"
+                .. tostring(ErrorMessage)
+            )
+        end
+
+    end)
+end
+
+--==================================================
+-- ENTITY BUTTONS
+--==================================================
+
+local ButtonContainer = Instance.new("Frame")
+ButtonContainer.Size = UDim2.new(1, -24, 0, 190)
+ButtonContainer.Position = UDim2.new(0, 12, 0, 138)
+ButtonContainer.BackgroundTransparency = 1
+ButtonContainer.Parent = Main
+
+local Grid = Instance.new("UIGridLayout")
+Grid.CellSize = UDim2.new(0.48, 0, 0, 48)
+Grid.CellPadding = UDim2.new(0.04, 0, 0, 8)
+Grid.SortOrder = Enum.SortOrder.LayoutOrder
+Grid.Parent = ButtonContainer
+
+for Index, Entity in ipairs(Spawners) do
+
+    local Button = Instance.new("TextButton")
+    Button.Name = Entity.Name .. "Button"
+    Button.BackgroundColor3 = Entity.Color
+    Button.Text = Entity.Name
+    Button.TextColor3 = Color3.new(1, 1, 1)
+    Button.TextSize = 14
+    Button.Font = Enum.Font.GothamBold
+    Button.LayoutOrder = Index
+    Button.Parent = ButtonContainer
+
+    local Corner = Instance.new("UICorner")
+    Corner.CornerRadius = UDim.new(0, 7)
+    Corner.Parent = Button
+
+    Button.Activated:Connect(function()
+        SpawnEntity(Entity)
+    end)
+end
+
+--==================================================
+-- MINIMIZED ICON
+--==================================================
+
+local MiniIcon = Instance.new("TextButton")
+MiniIcon.Name = "PressureMiniIcon"
+MiniIcon.Size = UDim2.new(0, 55, 0, 55)
+MiniIcon.Position = UDim2.new(0, 20, 0.5, -27)
+MiniIcon.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+MiniIcon.Text = "P"
+MiniIcon.TextColor3 = Color3.fromRGB(255, 255, 255)
+MiniIcon.TextSize = 24
+MiniIcon.Font = Enum.Font.GothamBold
+MiniIcon.Visible = false
+MiniIcon.Parent = ScreenGui
+
+local MiniCorner = Instance.new("UICorner")
+MiniCorner.CornerRadius = UDim.new(1, 0)
+MiniCorner.Parent = MiniIcon
+
+local MiniStroke = Instance.new("UIStroke")
+MiniStroke.Color = Color3.fromRGB(100, 100, 130)
+MiniStroke.Thickness = 2
+MiniStroke.Parent = MiniIcon
+
+--==================================================
+-- MINIMIZE / RESTORE
+--==================================================
+
+Minimize.Activated:Connect(function()
+    Main.Visible = false
+    MiniIcon.Visible = true
+end)
+
+MiniIcon.Activated:Connect(function()
+    Main.Visible = true
+    MiniIcon.Visible = false
+end)
+
+MakeDraggable(MiniIcon, MiniIcon)
+
+--==================================================
+-- CLOSE
+--==================================================
+
+Close.Activated:Connect(function()
+
+    GUIAlive = false
+
+    ScreenGui:Destroy()
+
+end)
+
+--==================================================
+-- INITIALIZATION
+--==================================================
+
+print("[Pressure Manual Spawner] Loaded successfully.")
