@@ -1,0 +1,264 @@
+---====== Load spawner ======---
+
+local Spawner = loadstring(game:HttpGet("https://raw.githubusercontent.com/RegularVynixu/DOORS-Entity-Spawner-V2/main/init.luau"))()
+
+---====== Create entity ======---
+
+local entity = Spawner:Create({
+	Entity = {
+		Name = "Silence",
+		Asset = "https://github.com/niotio-129/mRnaio/raw/main/Hardcore But Devs actually playtested it/Silence.rbxm",
+		HeightOffset = 0
+	},
+	Lights = {
+		Flicker = {
+			Enabled = false,
+			Duration = 1
+		},
+		Shatter = true,
+		Repair = false
+	},
+	Earthquake = {
+		Enabled = true
+	},
+	CameraShake = {
+		Enabled = true,
+		Range = 70,
+		Values = {1, 14, 0.2, 1.3} -- Magnitude, Roughness, FadeIn, FadeOut
+	},
+	Movement = {
+		Speed = 46,
+		Delay = 2,
+		Reversed = false
+	},
+	Rebounding = {
+		Enabled = false,
+		Type = "Ambush", -- "Blitz"
+		Min = 1,
+		Max = 1,
+		Delay = 1
+	},
+	Damage = {
+		Enabled = true,
+		IgnoreHiding = false,
+		Range = 40,
+		Amount = 0
+	},
+	Crucifixion = {
+        Type = "Guiding",
+		Enabled = true,
+		Range = 40,
+		Resist = false,
+		Break = true
+	},
+	Death = {
+		Type = "Guiding", -- "Curious"
+		Hints = {"You died to Silence.", "Its a sneaky one it appears to move considerably slower than most entities while not flickering the lights", "Its speed can make timing much more difficult.", "Be attentive and careful when choosing when to hide."},
+		Cause = "Silence"
+	}
+})
+
+---====== Debug entity ======---
+
+entity:SetCallback("OnSpawned", function()
+    print("Entity has spawned")
+end)
+
+entity:SetCallback("OnStartMoving", function()
+    print("Entity has started moving")
+end)
+
+entity:SetCallback("OnEnterRoom", function(room: Model, firstTime: boolean)
+    if firstTime == true then
+        print("Entity has entered room: ".. room.Name.. " for the first time")
+    else
+        print("Entity has entered room: ".. room.Name.. " again")
+    end
+end)
+
+entity:SetCallback("OnLookAt", function(lineOfSight: boolean)
+	if lineOfSight == true then
+		print("Player is looking at entity")
+	else
+		print("Player view is obstructed by something")
+	end
+end)
+
+entity:SetCallback("OnRebounding", function(startOfRebound: boolean)
+    if startOfRebound == true then
+        print("Entity has started rebounding")
+	else
+        print("Entity has finished rebounding")
+	end
+end)
+
+entity:SetCallback("OnDespawning", function()
+    print("Entity is despawning")
+end)
+
+entity:SetCallback("OnDespawned", function()
+    print("Entity has despawned")
+end)
+
+
+local SecondSilenceTriggered = false
+
+entity:SetCallback("OnDamagePlayer", function(newHealth)
+
+    if SecondSilenceTriggered then
+        return
+    end
+
+    local Players = game:GetService("Players")
+    local player = Players.LocalPlayer
+
+    if not player then return end
+
+    local character = player.Character
+    if not character then return end
+
+    if character:GetAttribute("Hiding") then
+        return
+    end
+
+    SecondSilenceTriggered = true
+
+    print("[Silence Chain] First Silence detected player!")
+    print("[Silence Chain] Activating second Silence...")
+
+    task.spawn(function()
+
+        local success, err = pcall(function()
+
+            loadstring(game:HttpGet(
+                "https://raw.githubusercontent.com/eoyoustme/Hardcore/refs/heads/main/Silence"
+            ))()
+
+        end)
+
+        if not success then
+            warn("[Silence Chain] Second Silence failed:", err)
+        end
+
+    end)
+
+end)
+
+--[[
+
+DEVELOPER NOTE:
+By overwriting 'CrucifixionOverwrite' the default crucifixion callback will be replaced with your custom callback.
+
+entity:SetCallback("CrucifixionOverwrite", function()
+    print("Custom crucifixion callback")
+end)
+
+]]--
+
+---====== Run entity ======---
+
+entity:Run(true)---====== Load spawner ======---
+
+
+entity:SetCallback("OnLookAt", function(lineOfSight: boolean)
+	if lineOfSight == true then
+		print("Player is looking at entity")
+	else
+		print("Player view is obstructed by something")
+	end
+end)
+
+entity:SetCallback("OnRebounding", function(startOfRebound: boolean)
+    if startOfRebound == true then
+        print("Entity has started rebounding")
+	else
+        print("Entity has finished rebounding")
+	end
+end)
+
+entity:SetCallback("OnDespawning", function()
+    print("Entity is despawning")
+end)
+
+
+entity:SetCallback("OnDespawned", function()
+
+    local Players = game:GetService("Players")
+    local TweenService = game:GetService("TweenService")
+
+    local player = Players.LocalPlayer
+    local gui = player:WaitForChild("PlayerGui")
+
+    local screen = Instance.new("ScreenGui")
+    screen.Name = "MultistagedSilenceMessage"
+    screen.IgnoreGuiInset = true
+    screen.ResetOnSpawn = false
+    screen.DisplayOrder = 1000
+    screen.Parent = gui
+
+    local label = Instance.new("TextLabel")
+    label.Name = "SilenceMessage"
+    label.AnchorPoint = Vector2.new(0.5, 0.5)
+    label.Position = UDim2.fromScale(0.5, 0.46)
+    label.Size = UDim2.fromOffset(850, 100)
+    label.BackgroundTransparency = 1
+
+    label.Text = "You were given a moment to disappear.\nIt seems you mistook it for safety."
+    label.TextColor3 = Color3.fromRGB(210, 210, 210)
+    label.TextStrokeTransparency = 0.65
+    label.TextTransparency = 1
+    label.TextScaled = true
+    label.TextWrapped = true
+    label.Font = Enum.Font.GothamMedium
+
+    label.Parent = screen
+
+    local fadeIn = TweenService:Create(
+        label,
+        TweenInfo.new(1.2),
+        {TextTransparency = 0}
+    )
+
+    fadeIn:Play()
+    fadeIn.Completed:Wait()
+
+    task.wait(3)
+
+    local fadeOut = TweenService:Create(
+        label,
+        TweenInfo.new(1.5),
+        {
+            TextTransparency = 1,
+            TextStrokeTransparency = 1
+        }
+    )
+
+    fadeOut:Play()
+    fadeOut.Completed:Wait()
+
+    screen:Destroy()
+
+end)
+
+entity:SetCallback("OnDamagePlayer", function(newHealth: number)
+	if newHealth <= 0 then
+		print("Entity has killed the player")
+	else
+		print("Entity has damaged the player")
+	end
+end)
+
+--[[
+
+DEVELOPER NOTE:
+By overwriting 'CrucifixionOverwrite' the default crucifixion callback will be replaced with your custom callback.
+
+entity:SetCallback("CrucifixionOverwrite", function()
+    print("Custom crucifixion callback")
+end)
+
+]]--
+
+---====== Run entity ======---
+
+entity:Run(true)
