@@ -42,7 +42,7 @@ local entity = Spawner:Create({
 		Enabled = true,
 		IgnoreHiding = false,
 		Range = 40,
-		Amount = 125
+		Amount = 0
 	},
 	Crucifixion = {
         Type = "Guiding",
