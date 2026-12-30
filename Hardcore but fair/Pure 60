@@ -1,0 +1,904 @@
+--========================================================
+-- A-60 MODE
+-- COMPLETE STANDALONE BETA
+--========================================================
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+local LatestRoom = ReplicatedStorage.GameData.LatestRoom
+
+math.randomseed(math.floor(os.clock() * 1000000))
+
+--========================================================
+-- CONFIGURATION
+--========================================================
+
+local CONFIG = {
+    MIN_DOOR = 6,
+    MAX_DOOR = 98,
+
+    MIN_GAP = 3,
+    MAX_GAP = 6,
+
+    MIN_OVERLAP = 2,
+    MAX_OVERLAP = 4,
+
+    PRIME_CHANCE = 15,
+
+    DOOR50 = 50,
+    DOOR60 = 60,
+    PURSUIT_DOOR = 75,
+    COMMANDER_CHANGE_DOOR = 80,
+
+    COUNTDOWN = 10,
+    GAUNTLET_DURATION = 60,
+    GAUNTLET_INTERVAL = 2,
+
+    POST50_FOG_START = 50,
+    POST50_FOG_END = 98,
+
+    MUSIC_ID = "rbxassetid://PUT_SOUND_ID_HERE",
+
+    ENABLE_REMOTE_LOAD = true,
+}
+
+--========================================================
+-- ENTITY ROSTER
+--========================================================
+
+local ENTITIES = {
+
+    Commander = {
+        url = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Spawners/A-60",
+        weight = 12,
+        minDoor = 60,
+        maxDoor = 74,
+        kind = "Commander",
+    },
+
+    Pursuit = {
+        url = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Misc/SSIIIIXXTTTTTYYYYY",
+        weight = 12,
+        minDoor = 75,
+        maxDoor = 98,
+        kind = "Pursuit",
+    },
+
+    Juggernaut = {
+        url = "https://raw.githubusercontent.com/eoyoustme/Impossible/refs/heads/main/Multi",
+        weight = 7,
+        minDoor = 66,
+        maxDoor = 98,
+        kind = "Juggernaut",
+    },
+
+    Hardcore = {
+        url = "https://raw.githubusercontent.com/eoyoustme/Hardcore/refs/heads/main/A60",
+        weight = 8,
+        minDoor = 60,
+        maxDoor = 98,
+        kind = "Hardcore",
+    },
+
+    Doors = {
+        url = "https://pastefy.app/i0GqHQtg/raw",
+        weight = 9,
+        minDoor = 6,
+        maxDoor = 98,
+        kind = "Doors",
+    },
+
+    RND = {
+        url = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Misc/A-60%20R%26D%20v2",
+        weight = 7,
+        minDoor = 6,
+        maxDoor = 98,
+        kind = "RND",
+    },
+
+    Bash = {
+        url = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Misc/Bash",
+        weight = 6,
+        minDoor = 6,
+        maxDoor = 98,
+        kind = "Bash",
+    },
+
+    BashArchivesTrailer = {
+        url = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Misc/Bash(Archives%20trailer%20Very)",
+        weight = 3,
+        minDoor = 6,
+        maxDoor = 98,
+        kind = "BashArchivesTrailer",
+    },
+
+    GlitchFragment = {
+        url = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Misc/Glitch%20A-60",
+        weight = 5,
+        minDoor = 6,
+        maxDoor = 98,
+        kind = "GlitchFragment",
+    },
+
+    Troll = {
+        url = "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Misc/Troll%20ver%20A-60",
+        weight = 2,
+        minDoor = 6,
+        maxDoor = 98,
+        kind = "Troll",
+    },
+}
+
+local PRIME_URL =
+    "https://raw.githubusercontent.com/niotio-129/Pressure-mode/refs/heads/main/Misc/A-60%20prime%20R%26D"
+
+local STAMINA_URL =
+    "https://raw.githubusercontent.com/eoyoustme/Hardcore/refs/heads/main/Stamina"
+
+--========================================================
+-- STATE
+--========================================================
+
+local currentDoor = tonumber(LatestRoom.Value) or 0
+local lastRoom = LatestRoom.Value
+
+local doorsUntilNextSpawn = math.random(
+    CONFIG.MIN_GAP,
+    CONFIG.MAX_GAP
+)
+
+local activeCount = 0
+local activeNames = {}
+
+local schedulerEnabled = true
+local gauntletActive = false
+local introPlayed = false
+local post50Played = false
+local musicStarted = false
+local staminaStarted = false
+
+local lastSeekCheck = false
+local lastSpawnDoor = -100
+
+local random = Random.new()
+
+--========================================================
+-- GUI
+--========================================================
+
+local GUI = Instance.new("ScreenGui")
+GUI.Name = "A60ModeInterface"
+GUI.IgnoreGuiInset = true
+GUI.ResetOnSpawn = false
+GUI.DisplayOrder = 150
+GUI.Parent = PlayerGui
+
+local function createLabel(name, position, size, color, fontSize)
+
+    local label = Instance.new("TextLabel")
+
+    label.Name = name
+    label.Position = position
+    label.Size = size
+
+    label.BackgroundTransparency = 1
+    label.TextColor3 = color
+    label.TextStrokeColor3 = Color3.new(0, 0, 0)
+    label.TextStrokeTransparency = 0.15
+
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = fontSize
+    label.TextWrapped = true
+
+    label.Visible = false
+    label.Parent = GUI
+
+    return label
+end
+
+local Dialogue = createLabel(
+    "A60Dialogue",
+    UDim2.new(0.1, 0, 0.82, 0),
+    UDim2.new(0.8, 0, 0.07, 0),
+    Color3.new(1, 1, 1),
+    22
+)
+
+local Incoming = createLabel(
+    "Incoming",
+    UDim2.new(0, 20, 0, 20),
+    UDim2.new(0, 260, 0, 55),
+    Color3.fromRGB(40, 135, 255),
+    32
+)
+
+local function say(message, color, duration)
+
+    Dialogue.Text = message
+    Dialogue.TextColor3 = color
+    Dialogue.Visible = true
+
+    task.wait(duration or 3)
+
+    Dialogue.Visible = false
+end
+
+--========================================================
+-- REMOTE SPAWNER LOADER
+--========================================================
+
+local function executeSpawner(name, url)
+
+    if not CONFIG.ENABLE_REMOTE_LOAD then
+        return false
+    end
+
+    print("[A-60 Mode] Loading:", name)
+
+    local success, result = pcall(function()
+
+        local source = game:HttpGet(url)
+
+        assert(
+            type(source) == "string" and #source > 0,
+            "Empty source returned"
+        )
+
+        local compiled, compileError = loadstring(source)
+
+        assert(compiled, compileError or "Compilation failed")
+
+        return compiled()
+
+    end)
+
+    if not success then
+        warn("[A-60 Mode] " .. name .. " failed: " .. tostring(result))
+        return false
+    end
+
+    print("[A-60 Mode] " .. name .. " launched.")
+    return true
+end
+
+--========================================================
+-- SEEK DETECTION
+--========================================================
+
+local SEEK_NAMES = {
+    "Seek",
+    "SeekMoving",
+    "SeekMovingNewClone",
+    "SeekEntity",
+    "SeekDoor",
+}
+
+local function isSeekActive()
+
+    local rooms = workspace:FindFirstChild("CurrentRooms")
+
+    for _, name in ipairs(SEEK_NAMES) do
+
+        if workspace:FindFirstChild(name, true) then
+            return true
+        end
+
+        if rooms and rooms:FindFirstChild(name, true) then
+            return true
+        end
+    end
+
+    for _, instance in ipairs(workspace:GetDescendants()) do
+
+        if string.find(
+            string.lower(instance.Name),
+            "seek"
+        ) then
+            return true
+        end
+
+    end
+
+    return false
+end
+
+--========================================================
+-- ACTIVE ENTITY ACCOUNTING
+--========================================================
+
+local function registerEntity(name)
+
+    activeCount += 1
+    activeNames[name] = (activeNames[name] or 0) + 1
+
+    print(
+        "[A-60 Mode] Active:",
+        name,
+        activeCount
+    )
+end
+
+local function unregisterEntity(name)
+
+    activeCount = math.max(0, activeCount - 1)
+
+    if activeNames[name] then
+        activeNames[name] -= 1
+
+        if activeNames[name] <= 0 then
+            activeNames[name] = nil
+        end
+    end
+end
+
+--========================================================
+-- ENTITY SELECTION
+--========================================================
+
+local function getAvailableEntities(door, gauntlet)
+
+    local available = {}
+
+    for name, data in pairs(ENTITIES) do
+
+        if door >= data.minDoor
+            and door <= data.maxDoor then
+
+            if gauntlet then
+
+                -- These three do not participate in Door 60.
+                if data.kind ~= "Commander"
+                    and data.kind ~= "Juggernaut"
+                    and data.kind ~= "Hardcore" then
+
+                    table.insert(available, {
+                        name = name,
+                        data = data,
+                    })
+                end
+
+            else
+
+                table.insert(available, {
+                    name = name,
+                    data = data,
+                })
+
+            end
+        end
+    end
+
+    return available
+end
+
+local function weightedChoice(available)
+
+    local totalWeight = 0
+
+    for _, item in ipairs(available) do
+        totalWeight += item.data.weight
+    end
+
+    if totalWeight <= 0 then
+        return nil
+    end
+
+    local roll = random:NextInteger(1, totalWeight)
+
+    for _, item in ipairs(available) do
+
+        roll -= item.data.weight
+
+        if roll <= 0 then
+            return item
+        end
+    end
+
+    return available[1]
+end
+
+--========================================================
+-- PRIME FOLLOW-UP
+--========================================================
+
+local function tryPrime()
+
+    if random:NextInteger(1, 100) > CONFIG.PRIME_CHANCE then
+        return
+    end
+
+    if isSeekActive() then
+        return
+    end
+
+    if currentDoor < CONFIG.MIN_DOOR
+        or currentDoor > CONFIG.MAX_DOOR then
+        return
+    end
+
+    task.spawn(function()
+
+        task.wait(random:NextNumber(1, 4))
+
+        executeSpawner("A-60 Prime", PRIME_URL)
+
+    end)
+end
+
+--========================================================
+-- ENTITY SPAWNING
+--========================================================
+
+local function spawnEntity(item, allowPrime)
+
+    if not item then
+        return false
+    end
+
+    if isSeekActive() then
+        return false
+    end
+
+    local name = item.name
+    local data = item.data
+
+    -- Juggernaut overlap is deliberately permitted.
+    -- HC A-60 remains exclusive.
+    if data.kind == "Hardcore" and activeCount > 0 then
+        return false
+    end
+
+    if activeNames.Hardcore then
+        return false
+    end
+
+    if activeCount >= CONFIG.MAX_OVERLAP then
+        return false
+    end
+
+    registerEntity(name)
+
+    task.spawn(function()
+
+        local success = executeSpawner(name, data.url)
+
+        unregisterEntity(name)
+
+        if success and allowPrime then
+            tryPrime()
+        end
+
+    end)
+
+    return true
+end
+
+--========================================================
+-- RANDOM OVERLAP SPAWNING
+--========================================================
+
+local function spawnWave(door)
+
+    if not schedulerEnabled then return end
+    if gauntletActive then return end
+    if isSeekActive() then return end
+
+    if door < CONFIG.MIN_DOOR
+        or door > CONFIG.MAX_DOOR then
+        return
+    end
+
+    if activeCount >= CONFIG.MAX_OVERLAP then
+        return
+    end
+
+    local available = getAvailableEntities(door, false)
+
+    if #available == 0 then
+        return
+    end
+
+    local desired = random:NextInteger(
+        CONFIG.MIN_OVERLAP,
+        CONFIG.MAX_OVERLAP
+    )
+
+    local amount = math.min(
+        desired,
+        CONFIG.MAX_OVERLAP - activeCount
+    )
+
+    for i = 1, amount do
+
+        if isSeekActive() then
+            break
+        end
+
+        local selected = weightedChoice(available)
+
+        if selected then
+            spawnEntity(selected, true)
+        end
+
+        task.wait(random:NextNumber(0.15, 0.6))
+
+    end
+end
+
+--========================================================
+-- DOOR 50 ESCALATION
+--========================================================
+
+local function startPost50()
+
+    if post50Played then return end
+
+    post50Played = true
+
+    task.spawn(function()
+
+        say(
+            "he's right. we've been letting the others handle things up until now.",
+            Color3.fromRGB(255, 0, 30),
+            4
+        )
+
+        say(
+            "you've had your warm-up. now you get the actual invasion.",
+            Color3.fromRGB(255, 0, 30),
+            4
+        )
+
+        say(
+            "Well, well. You made it past the halfway point.",
+            Color3.fromRGB(115, 0, 25),
+            3
+        )
+
+        say(
+            "But don't get too comfortable.",
+            Color3.fromRGB(115, 0, 25),
+            3
+        )
+
+        say(
+            "Everything from here on out is going to get considerably more difficult.",
+            Color3.fromRGB(115, 0, 25),
+            4
+        )
+
+        say(
+            "And I think it's about time we joined them.",
+            Color3.fromRGB(115, 0, 25),
+            3
+        )
+
+        -- Soundtrack begins AFTER the dialogue.
+        if not musicStarted then
+
+            musicStarted = true
+
+            if CONFIG.MUSIC_ID ~= "rbxassetid://PUT_SOUND_ID_HERE" then
+
+                local music = Instance.new("Sound")
+                music.Name = "A60InvasionSoundtrack"
+                music.SoundId = CONFIG.MUSIC_ID
+                music.Volume = 0.65
+                music.Looped = true
+                music.Parent = SoundService
+                music:Play()
+
+            end
+        end
+
+    end)
+
+end
+
+--========================================================
+-- POST-50 ATMOSPHERE
+--========================================================
+
+local Fog = Instance.new("Atmosphere")
+Fog.Name = "A60InvasionAtmosphere"
+Fog.Density = 0
+Fog.Haze = 0
+Fog.Color = Color3.fromRGB(130, 65, 65)
+Fog.Decay = Color3.fromRGB(70, 20, 25)
+Fog.Parent = Lighting
+
+local ColorEffect = Instance.new("ColorCorrectionEffect")
+ColorEffect.Name = "A60InvasionColor"
+ColorEffect.Brightness = -0.06
+ColorEffect.Contrast = 0.18
+ColorEffect.Saturation = -0.2
+ColorEffect.TintColor = Color3.fromRGB(255, 185, 185)
+ColorEffect.Parent = Lighting
+
+local function updateFog(door)
+
+    if door < CONFIG.POST50_FOG_START then
+        return
+    end
+
+    local progress = math.clamp(
+        (door - CONFIG.POST50_FOG_START) /
+        (CONFIG.POST50_FOG_END - CONFIG.POST50_FOG_START),
+        0,
+        1
+    )
+
+    TweenService:Create(
+        Fog,
+        TweenInfo.new(2),
+        {
+            Density = 0.28 + progress * 0.12,
+            Haze = 2 + progress * 1.5,
+        }
+    ):Play()
+end
+
+--========================================================
+-- DOOR 60 SIDE ROOM DETECTION
+--========================================================
+
+local function isInsideSideRoom()
+
+    local character = Player.Character
+
+    if not character then
+        return false
+    end
+
+    local root = character:FindFirstChild("HumanoidRootPart")
+
+    if not root then
+        return false
+    end
+
+    local room = CurrentRooms:FindFirstChild(tostring(CONFIG.DOOR60))
+
+    if not room then
+        return false
+    end
+
+    for _, instance in ipairs(room:GetDescendants()) do
+
+        local lowerName = string.lower(instance.Name)
+
+        if instance:IsA("Model")
+            and (
+                string.find(lowerName, "sideroom")
+                or string.find(lowerName, "side_room")
+            ) then
+
+            local success, cf, size = pcall(function()
+                return instance:GetBoundingBox()
+            end)
+
+            if success then
+
+                local relative = cf:PointToObjectSpace(root.Position)
+
+                if math.abs(relative.X) <= size.X / 2
+                    and math.abs(relative.Y) <= size.Y / 2
+                    and math.abs(relative.Z) <= size.Z / 2 then
+
+                    return true
+                end
+            end
+        end
+    end
+
+    return false
+end
+
+--========================================================
+-- DOOR 60 GAUNTLET
+--========================================================
+
+local function startGauntlet()
+
+    if gauntletActive then return end
+
+    gauntletActive = true
+
+    task.spawn(function()
+
+        for remaining = CONFIG.COUNTDOWN, 1, -1 do
+
+            Incoming.Text = "INCOMING\n" .. remaining
+            Incoming.Visible = true
+
+            task.wait(1)
+
+        end
+
+        Incoming.Text = "INCOMING"
+        Incoming.Visible = true
+
+        -- The encounter only begins once the player is
+        -- actually inside the designated side room.
+        while not isInsideSideRoom() do
+
+            Incoming.Text = "INCOMING\nENTER SIDE ROOM"
+
+            task.wait(0.25)
+
+        end
+
+        Incoming.Text = "INCOMING"
+        local endTime = os.clock() + CONFIG.GAUNTLET_DURATION
+
+        while os.clock() < endTime do
+
+            if not isSeekActive() then
+
+                local available = getAvailableEntities(
+                    CONFIG.DOOR60,
+                    true
+                )
+
+                local selected = weightedChoice(available)
+
+                if selected then
+                    spawnEntity(selected, true)
+                end
+
+            end
+
+            task.wait(CONFIG.GAUNTLET_INTERVAL)
+
+        end
+
+        Incoming.Visible = false
+        gauntletActive = false
+
+        print("[A-60 Mode] Door 60 gauntlet completed.")
+
+    end)
+end
+
+--========================================================
+-- INTRO BEFORE DOOR 1
+--========================================================
+
+local function playIntro()
+
+    if introPlayed then return end
+    introPlayed = true
+
+    task.spawn(function()
+
+        say("Oh. There you are.", Color3.fromRGB(220, 35, 35), 3)
+
+        say("Try to keep up.", Color3.fromRGB(220, 35, 35), 3)
+
+        say("Well. That was brief.", Color3.fromRGB(220, 35, 35), 3)
+
+    end)
+end
+
+--========================================================
+-- STAMINA
+--========================================================
+
+local function startStamina()
+
+    if staminaStarted then return end
+    staminaStarted = true
+
+    task.spawn(function()
+        executeSpawner("Stamina", STAMINA_URL)
+    end)
+end
+
+--========================================================
+-- DOOR PROGRESSION
+--========================================================
+
+local function processDoor(door)
+
+    currentDoor = door
+
+    if door >= CONFIG.MIN_DOOR
+        and door <= CONFIG.MAX_DOOR then
+
+        if isSeekActive() then
+            return
+        end
+
+        -- Door 50 escalation.
+        if door == CONFIG.DOOR50 then
+            startPost50()
+        end
+
+        updateFog(door)
+
+        -- Door 60 is a dedicated encounter.
+        if door == CONFIG.DOOR60 then
+            startGauntlet()
+            return
+        end
+
+        -- Normal spawn scheduler.
+        if door - lastSpawnDoor >= doorsUntilNextSpawn then
+
+            lastSpawnDoor = door
+
+            doorsUntilNextSpawn = random:NextInteger(
+                CONFIG.MIN_GAP,
+                CONFIG.MAX_GAP
+            )
+
+            spawnWave(door)
+        end
+    end
+end
+
+--========================================================
+-- ROOM CONNECTION
+--========================================================
+
+LatestRoom.Changed:Connect(function(newRoom)
+
+    if not schedulerEnabled then return end
+    if newRoom == lastRoom then return end
+
+    lastRoom = newRoom
+
+    local door = tonumber(newRoom)
+
+    if not door then
+        return
+    end
+
+    processDoor(door)
+end)
+
+--========================================================
+-- INITIALIZATION
+--========================================================
+
+task.spawn(function()
+
+    task.wait(1)
+
+    playIntro()
+    startStamina()
+
+end)
+
+task.spawn(function()
+
+    while schedulerEnabled do
+
+        local door = tonumber(LatestRoom.Value) or 0
+
+        if door ~= currentDoor then
+            processDoor(door)
+        end
+
+        task.wait(0.5)
+
+    end
+
+end)
+
+print("========================================")
+print("[A-60 Mode] Standalone beta initialized.")
+print("[A-60 Mode] Doors: 6-98")
+print("[A-60 Mode] Spawn spacing: 3-6 doors")
+print("[A-60 Mode] Overlap cap: 4")
+print("[A-60 Mode] Juggernaut overlap: ENABLED")
+print("[A-60 Mode] Door 60 gauntlet: ENABLED")
+print("[A-60 Mode] Door 75 pursuit: ENABLED")
+print("[A-60 Mode] Door 50 invasion: ENABLED")
+print("========================================")
